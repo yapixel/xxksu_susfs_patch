@@ -58,7 +58,7 @@ def generate_patch_manifest(repo_root: Optional[Path] = None) -> dict[str, Any]:
 
     p11_entry = {
         "apply_target": xxksu_baseline.upstream["ref"],
-        "compatibility_target": "backslashxx/KernelSU (xxKSU)",
+        "compatibility_target": "RexxSU/KernelSU (xxKSU)",
         "id": "xxksu-patch11",
         "name": "Shared xxKSU Patch 11",
         "patch_apply_target": xxksu_baseline.upstream["ref"],

@@ -579,7 +579,7 @@ class XxksuDependencyRewriteTests(unittest.TestCase):
                     "tracked_files": {path: "sha256:" + hashlib.sha256(content.encode()).hexdigest()
                                       for path, content in files.items()}}
             info["relevant_content_hash"] = compute_composite_hash(info["tracked_files"])
-            git("checkout", "--orphan", "master")
+            git("checkout", "--orphan", accepted["ref"])
             dependency = "kernel/kernel_compat.h"
             (tree / dependency).write_text("/* dependency changed; source review required */\n")
             git("add", ".")

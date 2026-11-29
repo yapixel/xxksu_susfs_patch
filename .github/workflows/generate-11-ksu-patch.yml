@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 env:
-  KSU_REPO: "backslashxx/KernelSU"
+  KSU_REPO: "RexxSU/KernelSU"
 
 jobs:
   pipeline_11_patch:

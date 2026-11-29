@@ -1,11 +1,11 @@
 {
   "patches": [
     {
-      "apply_target": "master",
-      "compatibility_target": "backslashxx/KernelSU (xxKSU)",
+      "apply_target": "rebase",
+      "compatibility_target": "RexxSU/KernelSU (xxKSU)",
       "id": "xxksu-patch11",
       "name": "Shared xxKSU Patch 11",
-      "patch_apply_target": "master",
+      "patch_apply_target": "rebase",
       "relative_path": "patches/xxksu/11_enable_susfs_for_ksu.patch",
       "sha256": "1b62cec0495d3063e1e132df874316106bc3117585f92576a37886922ae737e5",
       "susfs_lineage": {
@@ -15,8 +15,8 @@
       },
       "target_lineage": {
         "commit": "540360f50c88434b829f2e7111d3b6171fa46a23",
-        "ref": "master",
-        "repository": "https://github.com/backslashxx/KernelSU"
+        "ref": "rebase",
+        "repository": "https://github.com/RexxSU/KernelSU"
       },
       "type": "ksu"
     },

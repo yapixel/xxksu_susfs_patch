@@ -36,7 +36,7 @@ permissions:
 
 env:
   SUSFS_REPO_URL: "https://gitlab.com/simonpunk/susfs4ksu.git"
-  KSU_REPO: "backslashxx/KernelSU"
+  KSU_REPO: "RexxSU/KernelSU"
 
 jobs:
   validate_sultan:

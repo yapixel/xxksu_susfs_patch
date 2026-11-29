@@ -95,7 +95,7 @@ native xxKSU ownership policy or restore retired legacy glue.
 
 Select the appropriate patch for your component:
 
-- **Patch 11** → Apply to accepted / compatible [backslashxx/KernelSU](https://github.com/backslashxx/KernelSU) source.
+- **Patch 11** → Apply to accepted / compatible [RexxSU/KernelSU](https://github.com/RexxSU/KernelSU) source.
 - **Sultan Patch 51** → Apply to Sultan Android 14 / Linux 6.1 kernel source (accepted Tensynos `16.0.0-sultan` lineage; see the Sultan target note).
 - **GKI Patch 51** → Apply to Android 16 / Linux 6.12 r38 common kernel source (GKI 6.12).
 
@@ -132,7 +132,7 @@ README documents stable architecture and support. Issue #5 tracks KernelSU and
 Simonpunk SuSFS drift, production Patch 11 / Patch 51 hashes,
 validation events, and open escalations.
 
-- [backslashxx/KernelSU](https://github.com/backslashxx/KernelSU) — upstream xxKSU.
+- [RexxSU/KernelSU](https://github.com/RexxSU/KernelSU) — upstream xxKSU.
 - [simonpunk/susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu) — upstream SuSFS.
 
 Tracking refs discover changes; each generation uses immutable accepted revisions.

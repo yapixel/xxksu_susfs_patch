@@ -4,9 +4,9 @@
     "authoritative": {
       "backslashxx_kernelsu": {
         "commit": "540360f50c88434b829f2e7111d3b6171fa46a23",
-        "ref": "master",
+        "ref": "rebase",
         "relevant_content_hash": "sha256:1cd85b9c503f716d2c3ee3f275f9c5042b6e1a4d4796920157b18b8c92abfc40",
-        "repository": "https://github.com/backslashxx/KernelSU.git",
+        "repository": "https://github.com/RexxSU/KernelSU.git",
         "tracked_files": {
           "kernel/Kconfig": "sha256:6d566f41bb329477d285da935e73709b5948947126a58ea349545e3cc1422563",
           "kernel/downstream/ksu_hostsredirect.h": "sha256:1888892bebf9c1555c1b48296cf363ed1dc568da24ff03e51fd9e0693233e908",

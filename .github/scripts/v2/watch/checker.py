@@ -174,8 +174,8 @@ class UpstreamWatcher:
         old_commit = info.get("commit", "")
         old_hash = info.get("relevant_content_hash", "")
         tracked_files = info.get("tracked_files", {})
-        repo_url = info.get("repository", "https://github.com/backslashxx/KernelSU.git")
-        ref = info.get("ref", "master")
+        repo_url = info.get("repository", "https://github.com/RexxSU/KernelSU.git")
+        ref = info.get("ref", "rebase")
 
         if not fetch_remote:
             return SourceResult(
