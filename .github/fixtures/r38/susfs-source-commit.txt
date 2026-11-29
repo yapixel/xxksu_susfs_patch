@@ -1,22 +1,8 @@
-tree 1dde3c7e66c4aa3c5b3798f55d536e4ed0a632ad
-parent 1f59001c081dcb221e2fb0f777835084a8b4f542
-author simonpunk <simonpunk2016@gmail.com> 1794710992 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1794710992 +0800
+tree 997dd22e69673835766ef1af7783c3b2eeef28f1
+parent 8e3aa893fdbf28897f719fa0b544e832a2efe581
+author simonpunk <simonpunk2016@gmail.com> 1795881465 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1795881465 +0800
 
-kernel & KernelSU: Sync with upstream
+KernelSU: Sync with upstream
 
-More fixes for selinux_hide.
-
-kernel
-- Copy selinux_inode_setxattr() and selinux_inode_post_setxattr() into
-  susfs_selinux_inode_setxattr() / susfs_selinux_inode_post_setxattr(),
-  which resolve contexts through susfs_security_context_to_sid()/_force().
-- Add handle_selinux_inode_setxattr() / handle_selinux_inode_post_setxattr()
-  to dispatch to the susfs copies for uid >= 10000 when
-  ksu_selinux_hide_running is set, otherwise call the original hooks.
-- Register the handlers in selinux_hooks[] under CONFIG_KSU_SUSFS, matching
-  the existing handle_selinux_setprocattr() wiring.
-
-KernelSU
-- See https://github.com/tiann/KernelSU/commit/64833c005eca6a8dc3d73ec2d37d84c37e0d9ad2
-- Keep only the neccessary code for selinux_hide in selinux_hide.c and selinux_hide.h, all hooks are done in kernel side.
+- See https://github.com/tiann/KernelSU/commit/9041b5402c80bf9585a9daec89bccd8070370d80

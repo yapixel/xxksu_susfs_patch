@@ -28,9 +28,9 @@
       "name": "Sultan Android 14 / 6.1 Patch 51",
       "patch_apply_target": "16.0.0-sultan",
       "relative_path": "patches/sultan-android14-6.1/51_deinlined_susfs_hooks_sultan-android14-6.1.patch",
-      "sha256": "ea99e185a925b69696d2d9f6b179b39b21825cc74a65501d20480bae0c2f7554",
+      "sha256": "497b5b5afc92ea6cf2ee623510cb42b027878ab8660bad39c9355e6dd1e26b4e",
       "susfs_lineage": {
-        "commit": "ca4323d24e7978da9b245ae6a4d1d482882d2076",
+        "commit": "d952997467201537db5d4242f73c0a922d786e87",
         "ref": "sultan-shiba-susfs-minimal",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu"
       },
@@ -55,9 +55,9 @@
         "repository": "https://android.googlesource.com/kernel/common"
       },
       "relative_path": "patches/gki-android16-6.12/51_deinlined_susfs_hooks_android16-6.12-2025-09_r38.patch",
-      "sha256": "098df216718ea9f85e972fe31aa86b76e0f454bfb274d7cb878351be5ab7a4e4",
+      "sha256": "399b51060bf8b11ee296ac4ea33461bf380c420e183d5f66300de48c85bd8445",
       "susfs_lineage": {
-        "commit": "9b0b13f069673b9b07b713a5c66977de4d62b175",
+        "commit": "936738f95f99304812a1a6056ee89a30edefb247",
         "ref": "gki-android16-6.12",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu"
       },

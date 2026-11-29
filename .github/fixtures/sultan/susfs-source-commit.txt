@@ -1,16 +1,8 @@
-tree 00c50fdfebfb3436c9fb5b78568bed9504d42104
-parent ba4fd71b91b85ce1f2eb1b7c78a84b66e31e5e20
-author simonpunk <simonpunk2016@gmail.com> 1794684752 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1794684752 +0800
+tree bf88640fe172d40332267ef9ffe8b79c27b0925c
+parent a628615cf3acea5d45f6b2974159ab354364d041
+author simonpunk <simonpunk2016@gmail.com> 1795880990 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1795880990 +0800
 
-kernel: selinux_hide: use dedicated handlers for inode_setxattr
+KernelSU: Sync with upstream
 
-- Copy selinux_inode_setxattr() and selinux_inode_post_setxattr() into
-  susfs_selinux_inode_setxattr() / susfs_selinux_inode_post_setxattr(),
-  which resolve contexts through susfs_security_context_to_sid()/_force().
-- Add handle_selinux_inode_setxattr() / handle_selinux_inode_post_setxattr()
-  to dispatch to the susfs copies for uid >= 10000 when
-  ksu_selinux_hide_running is set, otherwise call the original hooks.
-- Register the handlers in selinux_hooks[] under CONFIG_KSU_SUSFS, matching
-  the existing handle_selinux_setprocattr() wiring, and drop the inline
-  #ifdef/goto changes from the original functions.
+- See https://github.com/tiann/KernelSU/commit/9041b5402c80bf9585a9daec89bccd8070370d80

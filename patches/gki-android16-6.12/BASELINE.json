@@ -12,13 +12,13 @@
         "archive_url": "https://github.com/yapixel/gki-build-assets/releases/download/android16-6.12-2025-09_r38/common-android16-6.12-2025-09_r38.tar.gz",
         "compatibility_target": "android16-6.12-2025-09_r38 (GKI 6.12)",
         "patch_file": "patches/gki-android16-6.12/51_deinlined_susfs_hooks_android16-6.12-2025-09_r38.patch",
-        "patch_sha256": "sha256:098df216718ea9f85e972fe31aa86b76e0f454bfb274d7cb878351be5ab7a4e4"
+        "patch_sha256": "sha256:399b51060bf8b11ee296ac4ea33461bf380c420e183d5f66300de48c85bd8445"
       }
     }
   },
   "patch_51": {
     "patch_file": "patches/gki-android16-6.12/51_deinlined_susfs_hooks_android16-6.12-2025-09_r38.patch",
-    "patch_sha256": "sha256:098df216718ea9f85e972fe31aa86b76e0f454bfb274d7cb878351be5ab7a4e4",
+    "patch_sha256": "sha256:399b51060bf8b11ee296ac4ea33461bf380c420e183d5f66300de48c85bd8445",
     "retired_internal_patch": "51_deinlined_susfs_hooks_gki-android16-6.12.patch",
     "strict_apply": "PASS"
   },
@@ -59,7 +59,7 @@
     "patch_50": "50_add_susfs_in_gki-android16-6.12.patch",
     "ref": "gki-android16-6.12",
     "repository": "https://gitlab.com/simonpunk/susfs4ksu",
-    "resolved_commit": "9b0b13f069673b9b07b713a5c66977de4d62b175"
+    "resolved_commit": "936738f95f99304812a1a6056ee89a30edefb247"
   },
   "target_id": "gki-android16-6.12",
   "upstream": {
