@@ -28,26 +28,26 @@
         }
       },
       "susfs_gki": {
-        "commit": "936738f95f99304812a1a6056ee89a30edefb247",
+        "commit": "6fad341f99050199f34c523ab0605e0a6395f0e6",
         "ref": "gki-android16-6.12",
-        "relevant_content_hash": "sha256:5846b33ce35b4b0cd0d6b826d73e6d6ca325b1d4e43547d71c9cb65403f119bf",
+        "relevant_content_hash": "sha256:709d3cf1c8546e93d58241fb8843a41db8a258216d60e182fe0e9b0228398112",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
         "tracked_files": {
           "kernel_patches/50_add_susfs_in_gki-android16-6.12.patch": "sha256:f8814e98eb54fd812986ed31d988c943797ad337b906bd578820deb6b43c7d66",
-          "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch": "sha256:d8bf50f1ca080c041d930a3d37ecbc2a7d4fff379958916c13c0c61aa4a67924",
-          "kernel_patches/fs/susfs.c": "sha256:f1b98afa02dea7f512ee947307d7d514d894775762361ae4aaed817a2d554dbf",
+          "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch": "sha256:647e9207d790061e63965bab523606a9729293eec2bbff1ac7b0988d70b3a0e6",
+          "kernel_patches/fs/susfs.c": "sha256:1ab3d666226169d12520db2536421b3e6804994eab934e946150781d11996e64",
           "kernel_patches/include/linux/susfs.h": "sha256:763a502a37c3ffa3807ba2cab46af31807b8bd87cccb86d12e552d0532a96573",
           "kernel_patches/include/linux/susfs_def.h": "sha256:e8a1cee4b41bcdce43998ae337e60fca9888b2f8bea47074fe3b3377220794d8"
         }
       },
       "susfs_sultan": {
-        "commit": "d952997467201537db5d4242f73c0a922d786e87",
+        "commit": "53e8b3197b9be4346b94aed078db9ac6d76b202f",
         "ref": "sultan-shiba-susfs-minimal",
-        "relevant_content_hash": "sha256:6067048a9bd0e8fb4fffc9f80cf3523d7c7444431d0fbb9133da238b75016b11",
+        "relevant_content_hash": "sha256:f2cf287bb86915d21ff27e4215792029894a5f47172cf7b5022f8af015a77bef",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
         "tracked_files": {
           "kernel_patches/50_add_susfs_in_gki-android14-6.1.patch": "sha256:700cf12cb7f1c11b0739ff4692c555c972960152d958753c66a42ef6acf97de1",
-          "kernel_patches/fs/susfs.c": "sha256:f1b98afa02dea7f512ee947307d7d514d894775762361ae4aaed817a2d554dbf",
+          "kernel_patches/fs/susfs.c": "sha256:1ab3d666226169d12520db2536421b3e6804994eab934e946150781d11996e64",
           "kernel_patches/include/linux/susfs.h": "sha256:763a502a37c3ffa3807ba2cab46af31807b8bd87cccb86d12e552d0532a96573",
           "kernel_patches/include/linux/susfs_def.h": "sha256:e8a1cee4b41bcdce43998ae337e60fca9888b2f8bea47074fe3b3377220794d8"
         }
