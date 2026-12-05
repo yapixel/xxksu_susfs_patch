@@ -3,27 +3,27 @@
   "sources": {
     "authoritative": {
       "backslashxx_kernelsu": {
-        "commit": "c69b298c72beb87a67efdb3ead48d0de93bdf698",
+        "commit": "cf4f40a38e0d0e8d7dca441a0c2d423f843bc8c2",
         "ref": "rebase",
-        "relevant_content_hash": "sha256:62e2229e983d3855f59639fe0e25d82a37e76bf5965a14d4a99cd608f58b7565",
+        "relevant_content_hash": "sha256:83f846dbf83729beabd1408b733fd990375ee09957684bc2b66ccdd9fe0aac19",
         "repository": "https://github.com/RexxSU/KernelSU.git",
         "tracked_files": {
           "kernel/Kconfig": "sha256:0d5a63737125811eca17b768b004b5e17fa283bfc77515610753b45f6b1db68e",
           "kernel/downstream/ksu_hostsredirect.h": "sha256:1888892bebf9c1555c1b48296cf363ed1dc568da24ff03e51fd9e0693233e908",
           "kernel/feature/kernel_umount.c": "sha256:ab6c1b210f15c3ea2f7579e4600b3b7eea26db8213d1bd3f41b6c2262359cab5",
           "kernel/feature/sucompat.c": "sha256:aaac42efaf41dd87eb570cd83ffe7fec796d6934d547620570413c5412516ac0",
-          "kernel/hook/lsm_hooks_list.c": "sha256:f9d094288a73da74dfd8649137bc4cf365e50b23b45b29a9d9b27c4057cb0629",
+          "kernel/hook/lsm_hooks_list.c": "sha256:8e447e57caed9f8255925494059aeb3a804f09b1a6c4d6109592952e766802c3",
           "kernel/hook/setuid_hook.c": "sha256:b1dc8cd9a1f90424da2789bd4c16621df486ea48c255641e7813b202e23b58c0",
           "kernel/hook/syscall_table_hook_arm64.c": "sha256:c85696cddeadca3f43d9d1b0f32710a54a70c69d4e9dc12cc1bd8985d953a82f",
           "kernel/kernel_compat.h": "sha256:5f979049a89b53894622792d8aea55a4d8d65090696b7e86b7541cfdbff8d8cb",
-          "kernel/kernel_includes.h": "sha256:5f1708b5f930b0745f16597b5e4ebfe43c5385a55bc471bfaacd5af2e4f8e184",
+          "kernel/kernel_includes.h": "sha256:5d1e6ef0467237653a2210908783ea1b00e0fb90b04dccfb679007d4fd8993d5",
           "kernel/ksu.c": "sha256:d8a639b43745bf56eef97ad1387a5a58279084c8aa8b7ee641c78ec7e96d3029",
           "kernel/manager/pkg_observer.c": "sha256:c4d4820f302abdd6a50f0921de9faea1986101e3c7a6bb77f7881942d7f0d7f2",
           "kernel/runtime/ksud_integration.c": "sha256:75121c5de32dc0cce51653102988b0d31d1e56c12afbf33fa58526403eb582df",
           "kernel/selinux/rules.c": "sha256:bd47a2028f933b992cbfb302f2dc3ae375524f55aa9f44c76086986bdfa3f60b",
           "kernel/selinux/selinux.c": "sha256:c22331a2db5ee3bbb53234e51c04e98054281cb1a4d06550bb1413c817b985dc",
           "kernel/selinux/selinux.h": "sha256:d2477e1f5c208554246ade801a039a459fe401a86f7077bca71b225c40ba566d",
-          "kernel/supercall/dispatch.c": "sha256:684173f9fcfb859e8e0cfee135e0a9ff9bdcfdaeb21074c4622e55121ff2fe79",
+          "kernel/supercall/dispatch.c": "sha256:de05f98cce5a9f3f231bea46883c33fa56e70dc5de11585a0ca048b4c8bb33b8",
           "kernel/supercall/supercall.c": "sha256:23168fec52acba8aa3843771c0c5505253c195f9365b846b252a17c562a61253"
         }
       },
