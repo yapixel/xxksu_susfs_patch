@@ -7,14 +7,14 @@
       "name": "Shared xxKSU Patch 11",
       "patch_apply_target": "rebase",
       "relative_path": "patches/xxksu/11_enable_susfs_for_ksu.patch",
-      "sha256": "7c4611e6153357e0b6f0d7ad9618330445d81b873ebe4e1fe8b71e976f57694a",
+      "sha256": "201ae35cad43594b7ceec9f4db962549a34ad55282e998f920344648f8e8ab82",
       "susfs_lineage": {
         "commit": "c8f64e41e3dea2cd44754d7472d3cd0bc0b40784",
         "ref": "gki-android16-6.12",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu"
       },
       "target_lineage": {
-        "commit": "cf4f40a38e0d0e8d7dca441a0c2d423f843bc8c2",
+        "commit": "6f8ad78ccc33d828898a5cdc54a4182cc84e2147",
         "ref": "rebase",
         "repository": "https://github.com/RexxSU/KernelSU"
       },
