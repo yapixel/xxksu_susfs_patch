@@ -128,6 +128,17 @@ class Patch51SourceTests(unittest.TestCase):
         self.assertEqual(partial, runtime)
         self.assertNotIn("scripts/kallsyms.c", REMOVE_FILES | MIXED_FILES | frozenset(partial))
 
+    def test_gki_kallsyms_declares_prefix_iterator_once(self):
+        from v2.policy.gki_r38 import _adapt
+        src = ("static bool is_ignored_symbol(const char *name, char type)\n{\n"
+               "\tstatic const char * const ksu_susfs_prefixes[] = {\n\t\tNULL\n\t};\n\n"
+               "\tif (ksu_susfs_symbol_hide)\n\t\tfor (p = ksu_susfs_prefixes; *p; p++)\n\t\t\treturn true;\n"
+               "\treturn false;\n}\n")
+        out = _adapt("scripts/kallsyms.c", src)
+        self.assertIn("\tconst char * const *p;\n\n\tif (ksu_susfs_symbol_hide)\n", out)
+        with self.assertRaisesRegex(ValueError, "already declares p"):
+            _adapt("scripts/kallsyms.c", out)
+
     def test_kbuild_gate_requires_built_host_tool(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "objects").mkdir()

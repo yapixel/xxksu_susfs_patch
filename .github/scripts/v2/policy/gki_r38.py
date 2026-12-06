@@ -99,6 +99,14 @@ def _adapt(path: str, source: str) -> str:
                               '#include "internal.h"\n\n' + block)
     elif path == "mm/memory.c":
         source = fix_remote_memory(source)
+    elif path == "scripts/kallsyms.c":
+        # 6.12 is_ignored_symbol() lost the iterator Patch 50's prefix loop uses.
+        start = source.index("static bool is_ignored_symbol(")
+        body = source[start:source.index("\n}\n", start)]
+        if "const char * const *p;" in body:
+            raise ValueError("unreviewed kallsyms shape: is_ignored_symbol already declares p")
+        source = source[:start] + replace_once(source[start:], "\tif (ksu_susfs_symbol_hide)\n",
+            "\tconst char * const *p;\n\n\tif (ksu_susfs_symbol_hide)\n")
     return source
 
 

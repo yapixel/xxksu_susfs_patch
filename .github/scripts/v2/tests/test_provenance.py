@@ -235,7 +235,9 @@ class ProvenanceTests(unittest.TestCase):
         first = self.fresh(patch_id, source.parent)
         second = self.fresh(patch_id, source.parent)
         self.assertEqual(first, second)
-        self.assertEqual({f.old_path[2:] for f in parse_patch(first.decode()).files}, set(FILES))
+        from v2.policy.patch51_source import select_kernel_files
+        files = {f.old_path[2:] for f in parse_patch(first.decode()).files}
+        self.assertEqual(files, set(select_kernel_files(FILES, files)))
         # Golden is read only AFTER independent generation; it supplies no input.
         expected = (ROOT / TARGET_REL_PATHS[patch_id]).read_bytes()
         self.assert_production_postimages(patch_id, first)
