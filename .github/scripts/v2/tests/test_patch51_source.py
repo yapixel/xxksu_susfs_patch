@@ -11,12 +11,12 @@ from v2.engine.diff_parser import parse_patch
 from v2.policy.patch51_source import (
     generate, reconstruct_postimages, remove_transport, GIT_DIFF, DECLARATIONS,
     KERNEL_FILES, REMOVE_FILES, MIXED_FILES, KEEP_FILES, get_adapter,
-    decompose_mixed_ownership,
+    decompose_mixed_ownership, select_kernel_files, KALLSYMS_BUILD,
 )
 from v2.source.bundle import create_source_bundle
 from v2.source.patch_apply import apply_patch_to_bundle
 from v2.pipeline import TARGET_REL_PATHS
-from v2.validation.patch51_kbuild import kbuild_objects, affected_sources
+from v2.validation.patch51_kbuild import kbuild_objects, affected_sources, compile_objects
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -93,7 +93,7 @@ class Patch51SourceTests(unittest.TestCase):
             raw = (ROOT / ".github/fixtures" / folder / patch_name).read_text()
             files = {f.old_path.removeprefix("a/") for f in parse_patch(raw).files}
             adapter = get_adapter("sultan-android14-6.1-patch51" if folder == "sultan" else "gki-android16-6.12-r38-patch51")
-            kernel_files = getattr(adapter, "kernel_files", KERNEL_FILES)
+            kernel_files = select_kernel_files(getattr(adapter, "kernel_files", KERNEL_FILES), files)
             all_classified = REMOVE_FILES | MIXED_FILES | frozenset(kernel_files)
             self.assertTrue(files.issubset(all_classified),
                             f"unclassified files in {patch_name}: {files - all_classified}")
@@ -118,6 +118,23 @@ class Patch51SourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconstruct_postimages("sultan-android14-6.1-patch51", tmp_source, ROOT)
 
+    def test_kallsyms_shape_selection(self):
+        runtime = KERNEL_FILES + ("block/ioprio.c",)
+        build = select_kernel_files(runtime, {"fs/stat.c", *KALLSYMS_BUILD})
+        self.assertNotIn("kernel/kallsyms.c", build)
+        self.assertTrue(set(KALLSYMS_BUILD) <= set(build))
+        # A partial build-time shape stays on the runtime list, so the script is unreviewed.
+        partial = select_kernel_files(runtime, {"kernel/kallsyms.c", "scripts/kallsyms.c"})
+        self.assertEqual(partial, runtime)
+        self.assertNotIn("scripts/kallsyms.c", REMOVE_FILES | MIXED_FILES | frozenset(partial))
+
+    def test_kbuild_gate_requires_built_host_tool(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "objects").mkdir()
+            with self.assertRaisesRegex(RuntimeError, "host tool not built"):
+                compile_objects(Path(tmp), None, Path(tmp), ["make"], {"scripts/kallsyms.c", "fs/stat.c"},
+                                "", "-14", 1, 0)
+
     def test_target_adapters_interface_and_metadata(self):
         for pid, expected_target, expected_file_count in (
             ("sultan-android14-6.1-patch51", "sultan-android14-6.1", 17),
@@ -131,5 +148,7 @@ class Patch51SourceTests(unittest.TestCase):
             folder = "sultan" if "sultan" in pid else "r38"
             before, after, date, target = reconstruct_postimages(pid, ROOT / ".github/fixtures" / folder, ROOT)
             self.assertEqual(target, expected_target)
-            self.assertEqual(len(after), expected_file_count)
+            raw50 = next((ROOT / ".github/fixtures" / folder).glob("50_*.patch")).read_text()
+            # Build-time kallsyms hiding replaces one runtime file with two script files.
+            self.assertEqual(len(after), expected_file_count + ("diff --git a/scripts/kallsyms.c" in raw50))
             self.assertTrue(date.endswith("+0000") or "UTC" in date or "GMT" in date)

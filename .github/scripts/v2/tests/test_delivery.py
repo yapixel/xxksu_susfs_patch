@@ -348,6 +348,8 @@ class TestPipelineDelivery(unittest.TestCase):
         for entry in load_authoritative_bundle("sultan-android14-6.1", self.repo_root).files:
             (tree / entry.path).parent.mkdir(parents=True, exist_ok=True)
             (tree / entry.path).write_text(entry.content)
+            if entry.path.endswith(".sh"):  # real target scripts are 100755
+                (tree / entry.path).chmod(0o755)
 
         res = run_pipeline(patch_id, src, target_tree=tree, candidate_dir=Path(work.name) / "out",
                            repo_root=self.repo_root)

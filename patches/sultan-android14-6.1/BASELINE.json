@@ -33,13 +33,15 @@
     "kernel/reboot.c": "sha256:2ac6cc43f7b33f0153b031e441de7aa126c1c89936c544226fe8706fcb01913a",
     "kernel/sys.c": "sha256:274c7f7d945eb91b34421732420641e9ed511f173ffc08847f4b43400feb03a3",
     "mm/memory.c": "sha256:c74fae2de00f36b03795fdd1d0b9593be8e4b06fdabbbce020f50a5e16bd2474",
+    "scripts/kallsyms.c": "sha256:4b68684c4503baf34ee824cb8e752da08280e26b72c76e3fd6270649261f0a35",
+    "scripts/link-vmlinux.sh": "sha256:1f96418a4b3c9e3ee78651cd677cd65a5b1ac13aea89dfa7cd56604d1f41bf1b",
     "security/security.c": "sha256:4fab84c846993279824491709105bf8294fa3771e75cb1adf373f6191dec2ff7"
   },
   "schema": "xxksu-susfs-baseline/v1",
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/sultan-android14-6.1.json",
-    "file_count": 24,
-    "identity": "sha256:9c7198ac3cf6ebb60a7450e67d329c3d1e242913d1585210e88addcd8914ce1b",
+    "file_count": 26,
+    "identity": "sha256:684dd804e0e4c56ad9933bbe67e8bee82e3b485714f6da0e69ccecd3ccb98adf",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",

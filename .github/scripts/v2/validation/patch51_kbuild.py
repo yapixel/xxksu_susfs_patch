@@ -139,7 +139,13 @@ def verify(tree, candidate, root, workspace, *, llvm="-14", jobs=4):
 
 def compile_objects(tree, candidate, workspace, make, touched, config, llvm, jobs, started):
     output, log = workspace / "objects", workspace / "kbuild.log"
-    directories = sorted({p.split("/", 1)[0] + "/" for p in touched} | {"drivers/kernelsu/"})
+    # scripts/ C files are host tools that `prepare` already built, not kernel objects.
+    host = {p for p in touched if p.startswith("scripts/")}
+    unbuilt = sorted(p for p in host if not (output / p.removesuffix(".c")).is_file())
+    if unbuilt:
+        raise RuntimeError(f"affected host tool not built by prepare: {unbuilt}")
+    touched = touched - host
+    directories =sorted({p.split("/", 1)[0] + "/" for p in touched} | {"drivers/kernelsu/"})
     plan = run(make + ["-n", *directories], tree, log)
     mapping = kbuild_objects(plan, tree, output)
     if not touched <= mapping.keys():
@@ -170,7 +176,7 @@ def compile_objects(tree, candidate, workspace, make, touched, config, llvm, job
         "full_vmlinux_link": "NOT_RUN", "config_sha256": hashlib.sha256(config.encode()).hexdigest(),
         "compiler": run(["clang" + llvm, "--version"], tree).splitlines()[0],
         "candidate_sha256": hashlib.sha256(candidate.read_bytes()).hexdigest(),
-        "affected_sources": sorted(touched), "kbuild_objects": sorted(built),
+        "affected_sources": sorted(touched), "host_tools": sorted(host), "kbuild_objects": sorted(built),
         "source_objects": {p: mapping[p] for p in sorted(touched)},
         "symbols": {name: {"callers": callers, "providers": definitions[name]}
                     for name, callers in sorted(references.items())},

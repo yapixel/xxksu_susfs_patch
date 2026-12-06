@@ -24,6 +24,19 @@ KERNEL_FILES = (
 )
 FILES = KERNEL_FILES
 
+# Reviewed kallsyms hiding shapes: runtime s_show() filter, or (Sultan 0003f53+)
+# removal at kallsyms generation time.
+KALLSYMS_RUNTIME = ("kernel/kallsyms.c",)
+KALLSYMS_BUILD = ("scripts/kallsyms.c", "scripts/link-vmlinux.sh")
+
+
+def select_kernel_files(kernel_files: tuple, patch_paths) -> tuple:
+    """Use the build-time kallsyms shape only when Patch 50 carries all of it;
+    a partial shape stays unreviewed and fails closed."""
+    if set(KALLSYMS_BUILD) <= set(patch_paths):
+        return tuple(p for p in kernel_files if p not in KALLSYMS_RUNTIME) + KALLSYMS_BUILD
+    return kernel_files
+
 # Obsolete KSU transport definitions to decompose in mixed-ownership files
 DECLARATIONS = """#ifdef CONFIG_KSU_SUSFS
 extern struct static_key_true ksu_is_init_rc_hook_enabled;
@@ -220,7 +233,7 @@ def reconstruct_postimages(patch_id: str, upstream_input: Path, root: Path, adva
     upstream = {f.old_path.removeprefix("a/"): f for f in parsed_patch.files}
 
     # Target or shared kernel files to retain and adapt
-    kernel_files = getattr(adapter, "kernel_files", KERNEL_FILES)
+    kernel_files = select_kernel_files(getattr(adapter, "kernel_files", KERNEL_FILES), upstream)
 
     # Shared ownership classification and fail-closed validation of Patch 50 files
     all_reviewed = REMOVE_FILES | MIXED_FILES | frozenset(kernel_files)
@@ -274,6 +287,8 @@ def generate(patch_id: str, upstream_input: Path, root: Path, target_tree=None, 
                 dest = tree / path
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(content.encode())
+                if path.endswith(".sh"):  # snapshots carry no mode; target scripts are 100755
+                    dest.chmod(0o755)
         def git(*args):
             return subprocess.check_output(["git", *args], cwd=tree, env=env)
         git("init", "-q")

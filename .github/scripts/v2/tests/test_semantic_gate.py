@@ -305,6 +305,37 @@ class TestSemanticGateInvariants(unittest.TestCase):
         unknowns = _new_unknowns(inv.units, set())
         self.assertEqual(len(unknowns), 0)
 
+    def test_build_time_kallsyms_hiding_recognized(self):
+        from v2.engine.diff_parser import parse_patch
+        from v2.semantic.gate import _new_unknowns
+        from v2.semantic.inventory import inventory_patch
+        patch_text = (
+            "diff --git a/scripts/kallsyms.c b/scripts/kallsyms.c\n"
+            "--- a/scripts/kallsyms.c\n"
+            "+++ b/scripts/kallsyms.c\n"
+            "@@ -1,1 +1,3 @@\n"
+            " int a;\n"
+            "+\t\t\"ksu_handle_execveat\",\n"
+            "+\t\t\tif (!strncmp(name, *p, strlen(*p)))\n"
+            "diff --git a/scripts/link-vmlinux.sh b/scripts/link-vmlinux.sh\n"
+            "--- a/scripts/link-vmlinux.sh\n"
+            "+++ b/scripts/link-vmlinux.sh\n"
+            "@@ -1,1 +1,4 @@\n"
+            " a\n"
+            "+\tif is_enabled CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS; then\n"
+            "+\t\tkallsymopt=\"${kallsymopt} --ksu-susfs-symbol-hide\"\n"
+            "+\tfi\n"
+            "diff --git a/scripts/Makefile.build b/scripts/Makefile.build\n"
+            "--- a/scripts/Makefile.build\n"
+            "+++ b/scripts/Makefile.build\n"
+            "@@ -1,1 +1,2 @@\n"
+            " a\n"
+            "+unreviewed_build_change := 1\n"
+        )
+        inv = inventory_patch(parse_patch(patch_text), source_identity="new", source_type="official_50")
+        unknowns = _new_unknowns(inv.units, set())
+        self.assertEqual([u.location.path for u in unknowns], ["scripts/Makefile.build"])
+
 
 if __name__ == "__main__":
     unittest.main()
