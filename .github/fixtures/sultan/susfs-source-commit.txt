@@ -1,12 +1,12 @@
-tree 61f339d94161a382f43b972761a22c198f8722c9
-parent 1554c0872873daa139e8cdd1309fc2e70d5d4fd9
-author simonpunk <simonpunk2016@gmail.com> 1796314914 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1796314914 +0800
+tree 2455391db8343a88749002b8592a2168744a29ff
+parent 53e8b3197b9be4346b94aed078db9ac6d76b202f
+author simonpunk <simonpunk2016@gmail.com> 1796454569 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1796454569 +0800
 
-kernel: selinux_hide: optimize susfs_av_rule_hash() and susfs_add_sus_avd_allowed_by_type()
+kernel & KernelSU: Refactor KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
 
-- Change bucket size to 16 bit for better CPU L1/L2 cache hit rate. Also any operation that initializes or scans the table (hash_init, hash_for_each, hash_for_each_safe) loops over 4x fewer empty buckets in a 16-bit table (65,536 iterations vs. 262,144 iterations).
+1. Updated symbol list of KernelSU and susfs.
 
-- No need to do hash_32() again as macros like (hash_add, hash_for_each_possible) automatically pass the key through hash_min(key, HASH_BITS), which calls hash_32() internally.
-
-- Allocate buffer for entry only after making sure no already added entry is found, so we have no wasted cycle here.
+2. Moved symbol hiding from runtime display filtering to kallsyms generation time:
+- Before: symbols stayed in the kallsyms table, and kernel/kallsyms.c:s_show() filtered them with the prefix checks on every /proc/kallsyms read.
+- Now: symbols are removed by scripts/kallsyms.c while generating the kallsyms tables, so they never exist in the runtime symbol table at all.

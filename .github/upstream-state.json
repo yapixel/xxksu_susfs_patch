@@ -41,12 +41,12 @@
         }
       },
       "susfs_sultan": {
-        "commit": "53e8b3197b9be4346b94aed078db9ac6d76b202f",
+        "commit": "0003f53efc938b6a5c61ddec5c0bb662be967a32",
         "ref": "sultan-shiba-susfs-minimal",
-        "relevant_content_hash": "sha256:f2cf287bb86915d21ff27e4215792029894a5f47172cf7b5022f8af015a77bef",
+        "relevant_content_hash": "sha256:fa2ddec34d1b451c1e4da8573dc7b0e166f59ecbec50aaee5f0e57dd9c36f4d3",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
         "tracked_files": {
-          "kernel_patches/50_add_susfs_in_gki-android14-6.1.patch": "sha256:700cf12cb7f1c11b0739ff4692c555c972960152d958753c66a42ef6acf97de1",
+          "kernel_patches/50_add_susfs_in_gki-android14-6.1.patch": "sha256:f79aaa6e8ecd4357d5662fe5e01d927f353590a51afa1e3d66ce3feea458db32",
           "kernel_patches/fs/susfs.c": "sha256:1ab3d666226169d12520db2536421b3e6804994eab934e946150781d11996e64",
           "kernel_patches/include/linux/susfs.h": "sha256:763a502a37c3ffa3807ba2cab46af31807b8bd87cccb86d12e552d0532a96573",
           "kernel_patches/include/linux/susfs_def.h": "sha256:e8a1cee4b41bcdce43998ae337e60fca9888b2f8bea47074fe3b3377220794d8"

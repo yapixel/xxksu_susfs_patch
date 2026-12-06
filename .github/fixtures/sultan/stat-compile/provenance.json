@@ -1,7 +1,7 @@
 {
   "target_commit": "af5c65b9547a9f33c5f566430d0434aecab5a8b5",
   "target_archive_sha256": "a029eeff4237ceb7092a3699d5a944c6e4e68f1b89fbb38c5f2d7b5ff3570895",
-  "susfs_commit": "53e8b3197b9be4346b94aed078db9ac6d76b202f",
+  "susfs_commit": "0003f53efc938b6a5c61ddec5c0bb662be967a32",
   "archive_sha256": "88d8e074b9b74e1f6b67b38f72b98ae37cd0ec8105a2cb417d336247ec1bf9f6",
   "compiler_flags": [
     "-nostdinc",
