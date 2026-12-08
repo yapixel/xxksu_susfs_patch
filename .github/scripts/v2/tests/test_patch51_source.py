@@ -136,8 +136,11 @@ class Patch51SourceTests(unittest.TestCase):
                "\treturn false;\n}\n")
         out = _adapt("scripts/kallsyms.c", src)
         self.assertIn("\tconst char * const *p;\n\n\tif (ksu_susfs_symbol_hide)\n", out)
-        with self.assertRaisesRegex(ValueError, "already declares p"):
-            _adapt("scripts/kallsyms.c", out)
+        self.assertEqual(_adapt("scripts/kallsyms.c", out), out)
+        with self.assertRaisesRegex(ValueError, "duplicate p declarations"):
+            _adapt("scripts/kallsyms.c", out.replace("\tconst char * const *p;\n", "\tconst char * const *p;\n\tconst char * const *p;\n", 1))
+        with self.assertRaisesRegex(ValueError, "missing ksu_susfs_symbol_hide check"):
+            _adapt("scripts/kallsyms.c", src.replace("\tif (ksu_susfs_symbol_hide)\n", "\tif (other_flag)\n", 1))
 
     def test_kbuild_gate_requires_built_host_tool(self):
         with tempfile.TemporaryDirectory() as tmp:
