@@ -1,12 +1,6 @@
-tree 2455391db8343a88749002b8592a2168744a29ff
-parent 53e8b3197b9be4346b94aed078db9ac6d76b202f
-author simonpunk <simonpunk2016@gmail.com> 1796454569 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1796454569 +0800
+tree 35fea3cdbf55ffc8b00263012a355d74a78c8d32
+parent 9dad8c75797f21d11af675cb36e031a7e9127dcb
+author simonpunk <simonpunk2016@gmail.com> 1796710727 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1796710727 +0800
 
-kernel & KernelSU: Refactor KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
-
-1. Updated symbol list of KernelSU and susfs.
-
-2. Moved symbol hiding from runtime display filtering to kallsyms generation time:
-- Before: symbols stayed in the kallsyms table, and kernel/kallsyms.c:s_show() filtered them with the prefix checks on every /proc/kallsyms read.
-- Now: symbols are removed by scripts/kallsyms.c while generating the kallsyms tables, so they never exist in the runtime symbol table at all.
+kernel: symbol_hide: update symbol list

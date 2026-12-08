@@ -1,12 +1,12 @@
 From: yapixel <yapixel@users.noreply.github.com>
-Date: Sat, 05 Dec 2026 07:09:29 +0000
+Date: Tue, 08 Dec 2026 06:18:47 +0000
 Subject: [PATCH] SUSFS de-inlined hooks for sultan-android14-6.1
 
 ---
  block/ioprio.c          |  22 +-
  fs/Makefile             |   2 +
- fs/namei.c              | 238 ++++++++++++++++++++++
- fs/namespace.c          | 261 +++++++++++++++++++++++-
+ fs/namei.c              | 238 +++++++++++++++++++++
+ fs/namespace.c          | 261 ++++++++++++++++++++++-
  fs/notify/fdinfo.c      |  78 +++++++
  fs/proc/base.c          |  24 +++
  fs/proc/bootconfig.c    |  43 ++++
@@ -19,9 +19,9 @@ Subject: [PATCH] SUSFS de-inlined hooks for sultan-android14-6.1
  fs/super.c              |  24 +++
  kernel/sys.c            |  38 ++--
  mm/memory.c             |   9 +
- scripts/kallsyms.c      | 532 +++++++++++++++++++++++++++++++++++++++++++++++-
+ scripts/kallsyms.c      | 535 +++++++++++++++++++++++++++++++++++++++++++++++-
  scripts/link-vmlinux.sh |   4 +
- 18 files changed, 1860 insertions(+), 21 deletions(-)
+ 18 files changed, 1863 insertions(+), 21 deletions(-)
 
 diff --git a/block/ioprio.c b/block/ioprio.c
 index 32a456b458049f45baf30be663cdfe63bcde2a55..8cae4868dea2c9251e452dd681bbfd4c892b3dab 100644
@@ -2234,7 +2234,7 @@ index 58cd1a431310f2fa53a0c7a3c7cbfd6e3e15afc2..f89e5b33287eb5595151ced922e31e3d
  				gup_flags, &page, &vma, NULL);
  		if (ret <= 0) {
 diff --git a/scripts/kallsyms.c b/scripts/kallsyms.c
-index 36344310c5b1f9a6a784d8d7b4a5967ae026f3c9..ac37b53bb2ba26a03a8b8f001d0c0011e247c0a3 100644
+index 36344310c5b1f9a6a784d8d7b4a5967ae026f3c9..249caad6d694e29653c52a812892647b9120ed0c 100644
 --- a/scripts/kallsyms.c
 +++ b/scripts/kallsyms.c
 @@ -87,11 +87,12 @@ static int token_profit[0x10000];
@@ -2251,7 +2251,7 @@ index 36344310c5b1f9a6a784d8d7b4a5967ae026f3c9..ac37b53bb2ba26a03a8b8f001d0c0011
  	exit(1);
  }
  
-@@ -102,6 +103,529 @@ static char *sym_name(const struct sym_entry *s)
+@@ -102,6 +103,532 @@ static char *sym_name(const struct sym_entry *s)
  
  static bool is_ignored_symbol(const char *name, char type)
  {
@@ -2331,6 +2331,7 @@ index 36344310c5b1f9a6a784d8d7b4a5967ae026f3c9..ac37b53bb2ba26a03a8b8f001d0c0011
 +		"default_non_root_profile.0",
 +		"default_root_profile",
 +		"disable_seccomp",
++		"do_check_fastbootd",
 +		"do_check_safemode",
 +		"do_disable_escape_to_root",
 +		"do_get_allow_list",
@@ -2488,6 +2489,7 @@ index 36344310c5b1f9a6a784d8d7b4a5967ae026f3c9..ac37b53bb2ba26a03a8b8f001d0c0011
 +		"ksu_install_su_fd",
 +		"ksu_install_sulog_fd",
 +		"ksu_ioctl_handlers",
++		"ksu_is_fastbootd_requested",
 +		"ksu_is_init_rc_hook_enabled",
 +		"ksu_is_input_hook_enabled",
 +		"ksu_is_safe_mode",
@@ -2693,8 +2695,10 @@ index 36344310c5b1f9a6a784d8d7b4a5967ae026f3c9..ac37b53bb2ba26a03a8b8f001d0c0011
 +		"susfs_add_sus_type",
 +		"susfs_add_sus_type._rs",
 +		"susfs_alloc_non_unshare_ksu_vfsmnt",
++		"susfs_bootconfig_fake_list",
 +		"susfs_enable_log",
 +		"susfs_extra_works",
++		"susfs_fake_bootconfig_value",
 +		"susfs_fake_cmdline_or_bootconfig_seqlock",
 +		"susfs_fake_qstr_name",
 +		"susfs_get_current_sid",
@@ -2773,27 +2777,26 @@ index 36344310c5b1f9a6a784d8d7b4a5967ae026f3c9..ac37b53bb2ba26a03a8b8f001d0c0011
 +		"throne_tracker_mutex",
 +		"track_throne",
 +		"volumedown_pressed_count",
-+		"susfs_fake_bootconfig_value",
-+		"susfs_bootconfig_fake_list",
++		"volumeup_pressed_count",
 +		NULL
 +	};
 +
  	/* Symbol names that exactly match to the following are ignored.*/
  	static const char * const ignored_symbols[] = {
  		/*
-@@ -158,6 +682,11 @@ static bool is_ignored_symbol(const char *name, char type)
+@@ -158,6 +685,11 @@ static bool is_ignored_symbol(const char *name, char type)
  
  	const char * const *p;
  
 +	if (ksu_susfs_symbol_hide)
 +		for (p = ksu_susfs_prefixes; *p; p++)
-+			if (!strncmp(name, *p, strlen(*p)))
++			if (!strcmp(name, *p))
 +				return true;
 +
  	for (p = ignored_symbols; *p; p++)
  		if (!strcmp(name, *p))
  			return true;
-@@ -897,6 +1426,7 @@ int main(int argc, char **argv)
+@@ -897,6 +1429,7 @@ int main(int argc, char **argv)
  			{"absolute-percpu", no_argument, &absolute_percpu, 1},
  			{"base-relative",   no_argument, &base_relative,   1},
  			{"lto-clang",       no_argument, &lto_clang,       1},

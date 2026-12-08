@@ -28,9 +28,9 @@
       "name": "Sultan Android 14 / 6.1 Patch 51",
       "patch_apply_target": "16.0.0-sultan",
       "relative_path": "patches/sultan-android14-6.1/51_deinlined_susfs_hooks_sultan-android14-6.1.patch",
-      "sha256": "9f51be6d2e025a05cfe94dada92dfcadf959b2ed8d738b11cd9384d8e3813639",
+      "sha256": "e0f179217689327dd257b61101f6e1087cc48894458ea88a3d82b63050055917",
       "susfs_lineage": {
-        "commit": "0003f53efc938b6a5c61ddec5c0bb662be967a32",
+        "commit": "2c48129884cc97763653e4c3e6f9911f28d387f1",
         "ref": "sultan-shiba-susfs-minimal",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu"
       },

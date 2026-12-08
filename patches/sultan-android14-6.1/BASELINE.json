@@ -6,7 +6,7 @@
   "kernel_version": "6.1",
   "patch_51": {
     "patch_file": "patches/sultan-android14-6.1/51_deinlined_susfs_hooks_sultan-android14-6.1.patch",
-    "patch_sha256": "sha256:9f51be6d2e025a05cfe94dada92dfcadf959b2ed8d738b11cd9384d8e3813639",
+    "patch_sha256": "sha256:e0f179217689327dd257b61101f6e1087cc48894458ea88a3d82b63050055917",
     "strict_apply": "PASS"
   },
   "retained_file_hashes": {
@@ -49,7 +49,7 @@
     "patch_50": "50_add_susfs_in_gki-android14-6.1.patch",
     "ref": "sultan-shiba-susfs-minimal",
     "repository": "https://gitlab.com/simonpunk/susfs4ksu",
-    "resolved_commit": "0003f53efc938b6a5c61ddec5c0bb662be967a32"
+    "resolved_commit": "2c48129884cc97763653e4c3e6f9911f28d387f1"
   },
   "target_id": "sultan-android14-6.1",
   "upstream": {
