@@ -3,20 +3,20 @@
   "sources": {
     "authoritative": {
       "backslashxx_kernelsu": {
-        "commit": "bc2d7a2acf44d89a340c1e7f180fd44a2e88c153",
+        "commit": "f9fb4a15d4d6f15e0b551b5fb3457d8817bc2773",
         "ref": "rebase",
-        "relevant_content_hash": "sha256:2996b971fd0cffcc0f6ba64db536432ff23cff77786e858322e4975eb2600186",
+        "relevant_content_hash": "sha256:3e8c1dc6f0ae461ef35ee06f98f22dc6ffd2ae291127e2587cb92c04801fb160",
         "repository": "https://github.com/RexxSU/KernelSU.git",
         "tracked_files": {
           "kernel/Kconfig": "sha256:0d5a63737125811eca17b768b004b5e17fa283bfc77515610753b45f6b1db68e",
           "kernel/downstream/ksu_hostsredirect.h": "sha256:1888892bebf9c1555c1b48296cf363ed1dc568da24ff03e51fd9e0693233e908",
           "kernel/feature/kernel_umount.c": "sha256:ab6c1b210f15c3ea2f7579e4600b3b7eea26db8213d1bd3f41b6c2262359cab5",
-          "kernel/feature/sucompat.c": "sha256:3fd3956bef0c659296b3f9b0f522a65ca3ae3723dff4032b92c7f34f42a94012",
+          "kernel/feature/sucompat.c": "sha256:ebce81ad7b1cc72f737cc6a8c10c59b6db43beecf802f89fb2552b81404d3270",
           "kernel/hook/lsm_hooks_list.c": "sha256:467cf618e5782a1c719d8d0cbfc9147caf1889484532bae9f075fe20523bac2d",
           "kernel/hook/setuid_hook.c": "sha256:b1dc8cd9a1f90424da2789bd4c16621df486ea48c255641e7813b202e23b58c0",
           "kernel/hook/syscall_table_hook_arm64.c": "sha256:c85696cddeadca3f43d9d1b0f32710a54a70c69d4e9dc12cc1bd8985d953a82f",
-          "kernel/kernel_compat.h": "sha256:afbb6442ba7ffa770341fd0be6d1e900d4ba5582b6fc10ca548d4a48cca331e7",
-          "kernel/kernel_includes.h": "sha256:ebcc3621cf0f8e7730c48b0f710c3cf59ec559ca00f17dca133c98c8169125fa",
+          "kernel/kernel_compat.h": "sha256:5754c3ca78debb250a3abbf63322ac436a2929ce69f73348f65a9381a2cbb993",
+          "kernel/kernel_includes.h": "sha256:47e3bc429bc987152e377e9e5ebb9f664f793b9046c88b5251fcdf87031df7bc",
           "kernel/ksu.c": "sha256:6a472c15a8b188b05d3e696cffc0cfd09a28faf7141658b6ff3f1c3717108cba",
           "kernel/manager/pkg_observer.c": "sha256:8ecfe7a062647d7d2efec427d1b237858e807a52b019f5ffed0326288fec30e0",
           "kernel/runtime/ksud_integration.c": "sha256:c97147487e94733b892f140dc68c1257575faefd76ed2b40802418916aba70e4",
