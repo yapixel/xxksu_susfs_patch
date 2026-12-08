@@ -1,12 +1,8 @@
-tree 26cae307f027c16cc002783de3fbe9c0dddda52e
-parent 6fad341f99050199f34c523ab0605e0a6395f0e6
-author simonpunk <simonpunk2016@gmail.com> 1796466497 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1796466497 +0800
+tree f0beb2f1bed0a023910ae974ecd53e5e6850c207
+parent a8ec88c742b4c607553cfb4106aa287593fbe986
+author simonpunk <simonpunk2016@gmail.com> 1796741543 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1796741543 +0800
 
-kernel & KernelSU: Refactor KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+KernelSU: sucompat: Fix cred leak in ksu_handle_execveat_init()
 
-1. Updated symbol list of KernelSU and susfs.
-
-2. Moved symbol hiding from runtime display filtering to kallsyms generation time:
-- Before: symbols stayed in the kallsyms table, and kernel/kallsyms.c:s_show() filtered them with the prefix checks on every /proc/kallsyms read.
-- Now: symbols are removed by scripts/kallsyms.c while generating the kallsyms tables, so they never exist in the runtime symbol table at all.
+See merge request simonpunk/susfs4ksu!30
