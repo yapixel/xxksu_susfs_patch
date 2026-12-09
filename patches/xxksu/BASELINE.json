@@ -32,10 +32,10 @@
     "kernel/Kconfig": "sha256:0d5a63737125811eca17b768b004b5e17fa283bfc77515610753b45f6b1db68e",
     "kernel/downstream/ksu_hostsredirect.h": "sha256:1888892bebf9c1555c1b48296cf363ed1dc568da24ff03e51fd9e0693233e908",
     "kernel/feature/kernel_umount.c": "sha256:ab6c1b210f15c3ea2f7579e4600b3b7eea26db8213d1bd3f41b6c2262359cab5",
-    "kernel/feature/sucompat.c": "sha256:ebce81ad7b1cc72f737cc6a8c10c59b6db43beecf802f89fb2552b81404d3270",
+    "kernel/feature/sucompat.c": "sha256:20522a88e6817cf1d3f6e818209206db7f559a074f32b38d4b40c3b123a31e16",
     "kernel/hook/setuid_hook.c": "sha256:b1dc8cd9a1f90424da2789bd4c16621df486ea48c255641e7813b202e23b58c0",
-    "kernel/hook/syscall_table_hook_arm64.c": "sha256:c85696cddeadca3f43d9d1b0f32710a54a70c69d4e9dc12cc1bd8985d953a82f",
-    "kernel/ksu.c": "sha256:6a472c15a8b188b05d3e696cffc0cfd09a28faf7141658b6ff3f1c3717108cba",
+    "kernel/hook/syscall_table_hook_arm64.c": "sha256:91c08064192e8321ab3dbf68cce3f5478e9d735f1696d030a22ef9cb7f82fe62",
+    "kernel/ksu.c": "sha256:003271129ff7245d4ed2b054c569f37780396f2b38dce067355d7d691866f5e5",
     "kernel/manager/pkg_observer.c": "sha256:8ecfe7a062647d7d2efec427d1b237858e807a52b019f5ffed0326288fec30e0",
     "kernel/runtime/ksud_integration.c": "sha256:c97147487e94733b892f140dc68c1257575faefd76ed2b40802418916aba70e4",
     "kernel/selinux/rules.c": "sha256:496115f06915467910c6788169ef69a2206ee2bb229eb9434386fb0291c469bc",
@@ -48,17 +48,17 @@
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/xxksu.json",
     "file_count": 14,
-    "identity": "sha256:5a2554f1f67122724dd8178282b446f15d2f137592d16ce0c628b66e8dfe98c8",
+    "identity": "sha256:ff310d3906f6dbbda1d41e1491f4eaa9cab214c09209fae9d0d9b05bbd0b9fca",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",
   "target_id": "xxksu",
   "upstream": {
-    "archive_sha256": "40c6c4b9307521d1870d3d5ce7fe5f5fc3334007bbca9ff37b93853845e7478f",
-    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/f9fb4a15d4d6f15e0b551b5fb3457d8817bc2773",
+    "archive_sha256": "51b4b186e4b3040d3b92883e22dc52df34cf4e9263ace03d7c9d74c6b5b7091c",
+    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/30c991a81a4874bed3340d19c872f44bab8909dd",
     "ref": "rebase",
     "repository": "https://github.com/RexxSU/KernelSU",
-    "resolved_commit": "f9fb4a15d4d6f15e0b551b5fb3457d8817bc2773",
-    "tree": "a8a6fdb377aacc8b66d427ee3b23ffc33e9fdb6f"
+    "resolved_commit": "30c991a81a4874bed3340d19c872f44bab8909dd",
+    "tree": "7d4650f28becf43ba40ee663ec5e2db578f0a5b6"
   }
 }
