@@ -1,4 +1,4 @@
-From 53c5c374f890d197ace02a7634d71eea3470fca1 Mon Sep 17 00:00:00 2001
+From 2d240d0841a940e5ac2aed7cf41004f560408568 Mon Sep 17 00:00:00 2001
 From: yapixel <yapixel@users.noreply.github.com>
 Date: Mon, 02 Nov 2026 03:28:16 +0000
 Subject: [PATCH] Enable SUSFS for backslashxx KernelSU
@@ -207,7 +207,7 @@ diff --git a/kernel/manager/pkg_observer.c b/kernel/manager/pkg_observer.c
 index 8a7d780..055f741 100644
 --- a/kernel/manager/pkg_observer.c
 +++ b/kernel/manager/pkg_observer.c
-@@ -52,6 +52,9 @@ static void ksu_rename_observer_slow(struct dentry *old_dentry, struct dentry *new_dentry)
+@@ -50,6 +50,9 @@ static void ksu_rename_observer_slow(struct dentry *old_dentry, struct dentry *new_dentry)
  		return;
  
  	pr_info("renameat: %s -> %s, new path: %s\n", old_dentry->d_iname, new_dentry->d_iname, buf);
