@@ -15,7 +15,7 @@
   },
   "patch_11": {
     "patch_file": "patches/xxksu/11_enable_susfs_for_ksu.patch",
-    "patch_sha256": "sha256:052f6454fc022a124c19e794cc8baba63dd3cf92c10271fa8665ab410a6efe82",
+    "patch_sha256": "sha256:3c8c831216aa3baf06c54114fcc2de0eaeed7a3eb9f059fb51ef1e85aa8943dd",
     "size": 17207,
     "strict_apply": "PASS"
   },
@@ -30,14 +30,14 @@
   },
   "retained_file_hashes": {
     "kernel/Kconfig": "sha256:0d5a63737125811eca17b768b004b5e17fa283bfc77515610753b45f6b1db68e",
-    "kernel/downstream/ksu_hostsredirect.h": "sha256:1888892bebf9c1555c1b48296cf363ed1dc568da24ff03e51fd9e0693233e908",
+    "kernel/downstream/ksu_hostsredirect.h": "sha256:3514da3d42d5d969a30a16068f065e2d3525a36a957c56f7862271aee3560eb5",
     "kernel/feature/kernel_umount.c": "sha256:ab6c1b210f15c3ea2f7579e4600b3b7eea26db8213d1bd3f41b6c2262359cab5",
-    "kernel/feature/sucompat.c": "sha256:20522a88e6817cf1d3f6e818209206db7f559a074f32b38d4b40c3b123a31e16",
+    "kernel/feature/sucompat.c": "sha256:270c5099b95e20e95223a7de261113d12a9930f1aaf53554d0c6a691083a0833",
     "kernel/hook/setuid_hook.c": "sha256:b1dc8cd9a1f90424da2789bd4c16621df486ea48c255641e7813b202e23b58c0",
-    "kernel/hook/syscall_table_hook_arm64.c": "sha256:91c08064192e8321ab3dbf68cce3f5478e9d735f1696d030a22ef9cb7f82fe62",
-    "kernel/ksu.c": "sha256:003271129ff7245d4ed2b054c569f37780396f2b38dce067355d7d691866f5e5",
+    "kernel/hook/syscall_table_hook_arm64.c": "sha256:3e02a06de014e9e763ea0044fb0c4305eca9fba8bdc5d308796193cf522a06e7",
+    "kernel/ksu.c": "sha256:00a98d75c1ba85d0824e935200cf0f3e600d734cec33d8da1b8b48e8f434460e",
     "kernel/manager/pkg_observer.c": "sha256:8ecfe7a062647d7d2efec427d1b237858e807a52b019f5ffed0326288fec30e0",
-    "kernel/runtime/ksud_integration.c": "sha256:c97147487e94733b892f140dc68c1257575faefd76ed2b40802418916aba70e4",
+    "kernel/runtime/ksud_integration.c": "sha256:63499a96db0a0d9a0858f6bc2b1c0c3d406a0b5601927443c6a4c0b83081fe02",
     "kernel/selinux/rules.c": "sha256:496115f06915467910c6788169ef69a2206ee2bb229eb9434386fb0291c469bc",
     "kernel/selinux/selinux.c": "sha256:c22331a2db5ee3bbb53234e51c04e98054281cb1a4d06550bb1413c817b985dc",
     "kernel/selinux/selinux.h": "sha256:d2477e1f5c208554246ade801a039a459fe401a86f7077bca71b225c40ba566d",
@@ -48,17 +48,17 @@
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/xxksu.json",
     "file_count": 14,
-    "identity": "sha256:ff310d3906f6dbbda1d41e1491f4eaa9cab214c09209fae9d0d9b05bbd0b9fca",
+    "identity": "sha256:6bffbc9ea49695647354d199c20aab340f1d867fc8d1bb1b3727287eb43fd827",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",
   "target_id": "xxksu",
   "upstream": {
-    "archive_sha256": "51b4b186e4b3040d3b92883e22dc52df34cf4e9263ace03d7c9d74c6b5b7091c",
-    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/30c991a81a4874bed3340d19c872f44bab8909dd",
+    "archive_sha256": "9106fb370a5a84c7be59795cdc7de1169ea8319abbc6c7090b9bd6809a8ff7f1",
+    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/563bfdb13ae3f3048150ad255a1ebba4ccf52a53",
     "ref": "rebase",
     "repository": "https://github.com/RexxSU/KernelSU",
-    "resolved_commit": "30c991a81a4874bed3340d19c872f44bab8909dd",
-    "tree": "7d4650f28becf43ba40ee663ec5e2db578f0a5b6"
+    "resolved_commit": "563bfdb13ae3f3048150ad255a1ebba4ccf52a53",
+    "tree": "23dc5ef339711f6ad61ede429e301b63ae731e4f"
   }
 }
