@@ -3,9 +3,9 @@
   "sources": {
     "authoritative": {
       "backslashxx_kernelsu": {
-        "commit": "26777f54bd0c34f97198d6b11362ba7acd7119a6",
+        "commit": "cae18eefdf7454a31bf7179ffaf38987f5e16f5d",
         "ref": "rebase",
-        "relevant_content_hash": "sha256:7d070993c892ef0115d96150098a9b41be6fe75cc6b599bbcd147470080c49c4",
+        "relevant_content_hash": "sha256:b9db0acf4833a7751c66b430af42e3534ce21ceed9801e5e0f9d6b7980622982",
         "repository": "https://github.com/RexxSU/KernelSU.git",
         "tracked_files": {
           "kernel/Kconfig": "sha256:0d5a63737125811eca17b768b004b5e17fa283bfc77515610753b45f6b1db68e",
@@ -17,7 +17,7 @@
           "kernel/hook/syscall_table_hook_arm64.c": "sha256:dc32f60fb6ee3b4181d698518e2c7e34efec13444bf00ffc89fdc672c756dff5",
           "kernel/kernel_compat.h": "sha256:e7309b158d9de7ff0bc61b333573cc591222171e50e6998c6d118fd1549fc3a7",
           "kernel/kernel_includes.h": "sha256:99f5550b7f88a14fe2092dd948d5aa2d70c43e0e6d5a257d672de21f7aa395ab",
-          "kernel/ksu.c": "sha256:5ecbf3c9c27ba564857a41c43a6a2f630dd18863f85ed64c943196584432ad54",
+          "kernel/ksu.c": "sha256:e995f7445eebd0b391489f3537ae168055c7138fbc040c4ff439363a463b2f3b",
           "kernel/manager/pkg_observer.c": "sha256:24f4b52a7a75c0c011270693cdc70fb4248b61d42defc75864dcab7def31f8b8",
           "kernel/runtime/ksud_integration.c": "sha256:f8ecf93d039c5cccc3adf601f13fccacd20ece6e3cce83abe1f75a4821c1331d",
           "kernel/selinux/rules.c": "sha256:496115f06915467910c6788169ef69a2206ee2bb229eb9434386fb0291c469bc",

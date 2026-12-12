@@ -15,7 +15,7 @@
   },
   "patch_11": {
     "patch_file": "patches/xxksu/11_enable_susfs_for_ksu.patch",
-    "patch_sha256": "sha256:da77245b68ed8fba5d3f0d33fbd5aab99085e4bf85cda31391a2ad73a57d9af0",
+    "patch_sha256": "sha256:ee582a3cc583601498fb33a0adec0f87b5b307116746d6b4741b993b140cc8c9",
     "size": 17207,
     "strict_apply": "PASS"
   },
@@ -35,7 +35,7 @@
     "kernel/feature/sucompat.c": "sha256:10241d29486c8f3e4b102a8f024169c78cad8abee3d9cb004b34ecb433db8b88",
     "kernel/hook/setuid_hook.c": "sha256:b1dc8cd9a1f90424da2789bd4c16621df486ea48c255641e7813b202e23b58c0",
     "kernel/hook/syscall_table_hook_arm64.c": "sha256:dc32f60fb6ee3b4181d698518e2c7e34efec13444bf00ffc89fdc672c756dff5",
-    "kernel/ksu.c": "sha256:5ecbf3c9c27ba564857a41c43a6a2f630dd18863f85ed64c943196584432ad54",
+    "kernel/ksu.c": "sha256:e995f7445eebd0b391489f3537ae168055c7138fbc040c4ff439363a463b2f3b",
     "kernel/manager/pkg_observer.c": "sha256:24f4b52a7a75c0c011270693cdc70fb4248b61d42defc75864dcab7def31f8b8",
     "kernel/runtime/ksud_integration.c": "sha256:f8ecf93d039c5cccc3adf601f13fccacd20ece6e3cce83abe1f75a4821c1331d",
     "kernel/selinux/rules.c": "sha256:496115f06915467910c6788169ef69a2206ee2bb229eb9434386fb0291c469bc",
@@ -48,17 +48,17 @@
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/xxksu.json",
     "file_count": 14,
-    "identity": "sha256:5c01345fc9e5034c61b662c17f7ab3476739381d95475500e9842a28d45810ff",
+    "identity": "sha256:05984885fe6f8acb36e089f9bb1c3e22253907e9a0f97a9988394f1ece092ea0",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",
   "target_id": "xxksu",
   "upstream": {
-    "archive_sha256": "6a43c879db076ca72fa4f43ec055b547084edec78424285b3a0f71dceaeb92ce",
-    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/26777f54bd0c34f97198d6b11362ba7acd7119a6",
+    "archive_sha256": "0941f1ecea86bc8d50b2fb5c99ebf63961d5ed01a26467d88349a77d9c6b7bd4",
+    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/cae18eefdf7454a31bf7179ffaf38987f5e16f5d",
     "ref": "rebase",
     "repository": "https://github.com/RexxSU/KernelSU",
-    "resolved_commit": "26777f54bd0c34f97198d6b11362ba7acd7119a6",
-    "tree": "484cb5a61702b9d4ff75212feb83b1d7e3a6e43a"
+    "resolved_commit": "cae18eefdf7454a31bf7179ffaf38987f5e16f5d",
+    "tree": "c8af43c4407e3e00c8c2407008c158ae9e4785f2"
   }
 }
