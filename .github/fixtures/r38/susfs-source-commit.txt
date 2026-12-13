@@ -1,8 +1,8 @@
-tree f0beb2f1bed0a023910ae974ecd53e5e6850c207
-parent a8ec88c742b4c607553cfb4106aa287593fbe986
-author simonpunk <simonpunk2016@gmail.com> 1796741543 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1796741543 +0800
+tree 04c375392913b857115efa66e7ff84086df446c3
+parent 13815a70fb2f25e01783d4dccf5aa031e9facdbc
+author simonpunk <simonpunk2016@gmail.com> 1797150273 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1797150273 +0800
 
-KernelSU: sucompat: Fix cred leak in ksu_handle_execveat_init()
+kernel & KernelSU: Sync with upstrea and update symbol list
 
-See merge request simonpunk/susfs4ksu!30
+- See https://github.com/tiann/KernelSU/commit/825a389b6880bfdd483ab80e2d5949d0456162e0

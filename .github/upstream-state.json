@@ -28,26 +28,26 @@
         }
       },
       "susfs_gki": {
-        "commit": "13815a70fb2f25e01783d4dccf5aa031e9facdbc",
+        "commit": "d76cbfa9b467183868bccb0dc7e202e6eefb4327",
         "ref": "gki-android16-6.12",
-        "relevant_content_hash": "sha256:e09f349858022120819f7854ac2d369e013f8553a4a93381060bc43d73dfcb0c",
+        "relevant_content_hash": "sha256:cb3fbb194686b7071bbe3bd0cdffe0a7a777de191bba9a9e7a02006be411ff5b",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
         "tracked_files": {
-          "kernel_patches/50_add_susfs_in_gki-android16-6.12.patch": "sha256:88532c2805e54b39941a476e412a5bb4216ca0579b3978f176eb6322731643c5",
-          "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch": "sha256:86769132c37fef1fed4a9f33e2e351ccc7ef5bf23cbe6b0d96962e024f26ebc3",
-          "kernel_patches/fs/susfs.c": "sha256:1ab3d666226169d12520db2536421b3e6804994eab934e946150781d11996e64",
+          "kernel_patches/50_add_susfs_in_gki-android16-6.12.patch": "sha256:8fc3b6c3909f4d2aebbeceb59d2194eda066cf5dd0e9ac35c393c3828002cfc9",
+          "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch": "sha256:c46d1f433d2faad127be0c2fe69c8ad902dbac612db47f5690ab955c83358336",
+          "kernel_patches/fs/susfs.c": "sha256:660cba571005b52645801769e34b464745d1fbb15f32d3d06769f3b573715806",
           "kernel_patches/include/linux/susfs.h": "sha256:763a502a37c3ffa3807ba2cab46af31807b8bd87cccb86d12e552d0532a96573",
           "kernel_patches/include/linux/susfs_def.h": "sha256:e8a1cee4b41bcdce43998ae337e60fca9888b2f8bea47074fe3b3377220794d8"
         }
       },
       "susfs_sultan": {
-        "commit": "2c48129884cc97763653e4c3e6f9911f28d387f1",
+        "commit": "f72dc191bd43b46c9085425ddaa92a9748e9a455",
         "ref": "sultan-shiba-susfs-minimal",
-        "relevant_content_hash": "sha256:32900de9ea135a9b86e6e5acd0299e5dc6e29045509feb9a8a238340ad787485",
+        "relevant_content_hash": "sha256:2dbf5258b5a9ef601c43a69d3aff0bc4c28f9a5d88a0580e4dcefa0299d479bc",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
         "tracked_files": {
-          "kernel_patches/50_add_susfs_in_gki-android14-6.1.patch": "sha256:35eef3bcc1bee09a78db4c079432c2f6c9cf2e70c20a2c47ec2bb0f2a0e562b2",
-          "kernel_patches/fs/susfs.c": "sha256:1ab3d666226169d12520db2536421b3e6804994eab934e946150781d11996e64",
+          "kernel_patches/50_add_susfs_in_gki-android14-6.1.patch": "sha256:4ef85f7e9a5bc646f2f6c7d5c37d0e34c48fa43e2324d4a27d970f51ca77a48b",
+          "kernel_patches/fs/susfs.c": "sha256:660cba571005b52645801769e34b464745d1fbb15f32d3d06769f3b573715806",
           "kernel_patches/include/linux/susfs.h": "sha256:763a502a37c3ffa3807ba2cab46af31807b8bd87cccb86d12e552d0532a96573",
           "kernel_patches/include/linux/susfs_def.h": "sha256:e8a1cee4b41bcdce43998ae337e60fca9888b2f8bea47074fe3b3377220794d8"
         }

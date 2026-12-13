@@ -1,6 +1,6 @@
-tree 35fea3cdbf55ffc8b00263012a355d74a78c8d32
-parent 9dad8c75797f21d11af675cb36e031a7e9127dcb
-author simonpunk <simonpunk2016@gmail.com> 1796710727 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1796710727 +0800
+tree e912826f64a924129cf97c35c621bccfdb30b43d
+parent d283d9a1fb5aeb43d02370e887e53ae7eb829ed6
+author simonpunk <simonpunk2016@gmail.com> 1797150311 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1797150311 +0800
 
 kernel: symbol_hide: update symbol list
