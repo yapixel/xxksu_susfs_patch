@@ -54,11 +54,11 @@
   "status": "VERIFIED",
   "target_id": "xxksu",
   "upstream": {
-    "archive_sha256": "0941f1ecea86bc8d50b2fb5c99ebf63961d5ed01a26467d88349a77d9c6b7bd4",
-    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/cae18eefdf7454a31bf7179ffaf38987f5e16f5d",
+    "archive_sha256": "c9a236a040436eb3956b5010c175da9d8e0850a8b6e45183cbdd4e95d90e8715",
+    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/f56ad6f5f6b15001e6ad32cc70ce58e1f6413604",
     "ref": "rebase",
     "repository": "https://github.com/RexxSU/KernelSU",
-    "resolved_commit": "cae18eefdf7454a31bf7179ffaf38987f5e16f5d",
-    "tree": "c8af43c4407e3e00c8c2407008c158ae9e4785f2"
+    "resolved_commit": "f56ad6f5f6b15001e6ad32cc70ce58e1f6413604",
+    "tree": "66e20a2bc0255579c91556e2d2ab9aaf2972e559"
   }
 }
