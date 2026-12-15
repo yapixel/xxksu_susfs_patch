@@ -271,8 +271,15 @@ class DashboardTests(unittest.TestCase):
             combined = combine_recent_events([], events, max_events=MAX_RECENT_EVENTS)
             self.assertEqual(len(combined), MAX_RECENT_EVENTS)
 
+            from v2.watch.dashboard import load_runtime_validation
             report = make_clean_report()
-            body = render_dashboard_body(report=report, repo_root=REPO_ROOT, recent_events=combined)
+            runtime_state = load_runtime_validation(REPO_ROOT)
+            runtime_only = dict(
+                runtime_state,
+                recent_events=[e for e in runtime_state["recent_events"] if e["source_id"].startswith("runtime-")],
+            )
+            with patch("v2.watch.dashboard.load_runtime_validation", return_value=runtime_only):
+                body = render_dashboard_body(report=report, repo_root=REPO_ROOT, recent_events=combined)
             rendered = parse_dashboard_events(body)
             self.assertEqual(len(rendered), MAX_RECENT_EVENTS)
             self.assertTrue(any(e["source_id"] == "runtime-gki-6.12" for e in rendered))
@@ -336,7 +343,7 @@ class DashboardTests(unittest.TestCase):
 
             # Test trimming with excessive text
             huge_events = [
-                {"timestamp": "2026-09-24", "source_id": "test", "text": "x" * 20000}
+                {"timestamp": "2099-01-01", "source_id": "test", "text": "x" * 20000}
                 for _ in range(10)
             ]
             initial_body = render_dashboard_body(
@@ -495,7 +502,22 @@ class DashboardTests(unittest.TestCase):
     def test_runtime_historical_followups_preserve_binding_and_events(self):
         from dataclasses import replace
         from v2.watch.dashboard import load_runtime_validation
-        state = load_runtime_validation(REPO_ROOT)
+        live_state = load_runtime_validation(REPO_ROOT)
+        followup_events = [
+            {
+                "timestamp": "2026-09-27",
+                "source_id": "susfs_sultan",
+                "text": "REAL_BUILD_COMPILE_DEFECT_CORRECTED: restored SUS_KSTAT fs/stat.c header/local declarations omitted by Patch 51 adaptation. ARM64 stat.o and target-backed compile regression pass; production run 36313866775 and clean-room 36313946809 pass. Full device kernel rebuild/boot pending user. Subsequent Sultan runtime validation completed on 2026-09-28 (Pixel 7 Pro/cheetah, manual hooks; healthy with warnings).",
+                "replaces_text": "REAL_BUILD_COMPILE_DEFECT_CORRECTED: restored SUS_KSTAT fs/stat.c header/local declarations omitted by Patch 51 adaptation. ARM64 stat.o and target-backed compile regression pass; production run 36313866775 and clean-room 36313946809 pass. Full device kernel rebuild/boot pending user.",
+            },
+            {
+                "timestamp": "2026-09-27",
+                "source_id": "susfs_sultan",
+                "text": "REAL_BUILD_LINK_DEFECT_CORRECTED: restored required SuSFS mount-helper definitions discarded by Patch 50-to-51 CONFIG-only hunk filtering. Real ARM64 object/link regression and mutations pass; production 36317132871 and clean-room 36317521764 pass. Full user vmlinux/boot and GOT/PLT/ID-map diagnostics await rebuild. Subsequent Sultan runtime validation completed on 2026-09-28 (Pixel 7 Pro/cheetah, manual hooks; healthy with warnings).",
+                "replaces_text": "REAL_BUILD_LINK_DEFECT_CORRECTED: restored required SuSFS mount-helper definitions discarded by Patch 50-to-51 CONFIG-only hunk filtering. Real ARM64 object/link regression and mutations pass; production 36317132871 and clean-room 36317521764 pass. Full user vmlinux/boot and GOT/PLT/ID-map diagnostics await rebuild.",
+            },
+        ]
+        state = dict(live_state, recent_events=followup_events)
         corrected = [e for e in state["recent_events"] if "replaces_text" in e]
         self.assertEqual(len(corrected), 2)
         originals = [dict(e, text=e["replaces_text"]) for e in corrected]
@@ -504,16 +526,17 @@ class DashboardTests(unittest.TestCase):
         report = make_clean_report()
         report = replace(report, results=(replace(report.results[0],
                          classification=WatchClassification.SAFE_REGEN_CANDIDATE),))
-        body = render_dashboard_body(report, repo_root=REPO_ROOT, recent_events=originals + [unrelated])
-        events = parse_dashboard_events(body)
-        for event in corrected:
-            self.assertEqual(event["timestamp"], "2026-09-27")
-            self.assertTrue(event["text"].startswith(event["replaces_text"] + " "))
-            self.assertIn("Subsequent Sultan runtime validation completed on 2026-09-28", event["text"])
-            self.assertEqual(sum(e["text"] == event["text"] for e in events), 1)
-            self.assertFalse(any(e["text"] == event["replaces_text"] for e in events))
-        self.assertIn(unrelated, events)
-        self.assertEqual(body, render_dashboard_body(report, repo_root=REPO_ROOT, recent_events=events))
+        with patch("v2.watch.dashboard.load_runtime_validation", return_value=state):
+            body = render_dashboard_body(report, repo_root=REPO_ROOT, recent_events=originals + [unrelated])
+            events = parse_dashboard_events(body)
+            for event in corrected:
+                self.assertEqual(event["timestamp"], "2026-09-27")
+                self.assertTrue(event["text"].startswith(event["replaces_text"] + " "))
+                self.assertIn("Subsequent Sultan runtime validation completed on 2026-09-28", event["text"])
+                self.assertEqual(sum(e["text"] == event["text"] for e in events), 1)
+                self.assertFalse(any(e["text"] == event["replaces_text"] for e in events))
+            self.assertIn(unrelated, events)
+            self.assertEqual(body, render_dashboard_body(report, repo_root=REPO_ROOT, recent_events=events))
         production = body.split("## Production Patches", 1)[1].split("## Reference Parity", 1)[0]
         runtime = body.split("## Runtime Validation", 1)[1].split("## Open Escalations", 1)[0]
         self.assertIn("Pixel 8 / 8 Pro (Shiba/Husky)", production)
@@ -564,7 +587,7 @@ class DashboardTests(unittest.TestCase):
         }]
         report = make_clean_report()
         policy_event = {
-            "timestamp": "2026-09-26",
+            "timestamp": "2099-01-01",
             "source_id": "backslashxx_kernelsu",
             "text": "Reconciled Patch 11 policy: retired legacy try_umount and obsolete KSU_MARK_GET override (SHA: a0419c3a)",
         }
@@ -603,14 +626,14 @@ class DashboardTests(unittest.TestCase):
 
         # 2. render_dashboard_body guarantees newest dynamic event is at position 0
         report = make_clean_report()
-        newer_event = {"timestamp": "2026-12-01", "source_id": "future_src", "text": "Future release"}
+        newer_event = {"timestamp": "2099-12-01", "source_id": "future_src", "text": "Future release"}
         older_event = {"timestamp": "2026-08-01", "source_id": "past_src", "text": "Past release"}
         body = render_dashboard_body(report=report, repo_root=REPO_ROOT, recent_events=[older_event, newer_event])
 
         # Verify parsed events
         parsed = parse_dashboard_events(body)
         self.assertGreaterEqual(len(parsed), 3)
-        self.assertEqual(parsed[0]["timestamp"], "2026-12-01")
+        self.assertEqual(parsed[0]["timestamp"], "2099-12-01")
         parsed_ts = [e["timestamp"] for e in parsed]
         self.assertEqual(parsed_ts, sorted(parsed_ts, reverse=True))
 
