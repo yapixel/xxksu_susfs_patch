@@ -3,9 +3,9 @@
   "sources": {
     "authoritative": {
       "backslashxx_kernelsu": {
-        "commit": "867bc09123c191d048a267539ff6b58ed1757b51",
+        "commit": "3afc15eb85599f11c1d4550eeeb63c525bc49354",
         "ref": "rebase",
-        "relevant_content_hash": "sha256:ba9760555d47a9916cb7f4f12993e8f66f66adc0e909b32d1af5c84da5643f12",
+        "relevant_content_hash": "sha256:181ea4547a327026af7ec1fde6607093dcb6c08d3792f4b6fcded3c7a2ce9e83",
         "repository": "https://github.com/RexxSU/KernelSU.git",
         "tracked_files": {
           "kernel/Kconfig": "sha256:0d5a63737125811eca17b768b004b5e17fa283bfc77515610753b45f6b1db68e",
@@ -15,12 +15,12 @@
           "kernel/hook/lsm_hooks_list.c": "sha256:933b8a0852a6725cab0995e817002261f398f85fba3c62e5b19b554af9db68b6",
           "kernel/hook/setuid_hook.c": "sha256:b1dc8cd9a1f90424da2789bd4c16621df486ea48c255641e7813b202e23b58c0",
           "kernel/hook/syscall_table_hook_arm64.c": "sha256:dc32f60fb6ee3b4181d698518e2c7e34efec13444bf00ffc89fdc672c756dff5",
-          "kernel/kernel_compat.h": "sha256:faa817b51683bc868d8f7c67724eb0323db77b2ea77cd7bf9e67b28ce4c592dd",
-          "kernel/kernel_includes.h": "sha256:f3cc6b1e41e57f615fd4d7cc637f2dc029e9165d6612b4f82f063ceea4a28497",
-          "kernel/ksu.c": "sha256:69d4794607e7eb825d64c89c30368105847dabed5cd43e3bb19bcff3ac970f1e",
+          "kernel/kernel_compat.h": "sha256:307b1330a8cf17e1344bd865d32494ddff732b6c421c7517b410d739042cda3b",
+          "kernel/kernel_includes.h": "sha256:50d1ca9fbeaac1f17cd9cf65a33c019327e3d4f8faec3075d92e9e28e238f477",
+          "kernel/ksu.c": "sha256:bddc8222bcc8da6cd8cf577869530cb9f611145ff3b1fc96b778e990ed141fc3",
           "kernel/manager/pkg_observer.c": "sha256:24f4b52a7a75c0c011270693cdc70fb4248b61d42defc75864dcab7def31f8b8",
           "kernel/runtime/ksud_integration.c": "sha256:f8ecf93d039c5cccc3adf601f13fccacd20ece6e3cce83abe1f75a4821c1331d",
-          "kernel/selinux/rules.c": "sha256:ce468f5d49a2376d1d838faf1a18dbc2ec1c9dad99bc2d8c1b931f76ef31127f",
+          "kernel/selinux/rules.c": "sha256:a5475d98b7280366055a7c07f50753abbed6eb4ad2d871cd9fd33f2eebe41eea",
           "kernel/selinux/selinux.c": "sha256:c22331a2db5ee3bbb53234e51c04e98054281cb1a4d06550bb1413c817b985dc",
           "kernel/selinux/selinux.h": "sha256:d2477e1f5c208554246ade801a039a459fe401a86f7077bca71b225c40ba566d",
           "kernel/supercall/dispatch.c": "sha256:e77e004bb2d713769444598ef3e8fb1fbf21ecc694ad865e0bd928955200095c",
