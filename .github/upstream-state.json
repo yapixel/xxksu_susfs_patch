@@ -3,9 +3,9 @@
   "sources": {
     "authoritative": {
       "backslashxx_kernelsu": {
-        "commit": "1c02ccb0722f778bde385705829306138a9fc1fe",
+        "commit": "bbb42faedcc91d820fdb4a7fdd439c9a519d0268",
         "ref": "rebase",
-        "relevant_content_hash": "sha256:193f3d43f8a7c7c085b105b65f60a6a88c0cc40d54cd5d3e7707cc6896e7bb1f",
+        "relevant_content_hash": "sha256:a28c191b1ab6d4fd6a747cad7678edc23e8da210ec0b6f469a4cff3d696934b7",
         "repository": "https://github.com/RexxSU/KernelSU.git",
         "tracked_files": {
           "kernel/Kconfig": "sha256:0d5a63737125811eca17b768b004b5e17fa283bfc77515610753b45f6b1db68e",
@@ -20,7 +20,7 @@
           "kernel/ksu.c": "sha256:bddc8222bcc8da6cd8cf577869530cb9f611145ff3b1fc96b778e990ed141fc3",
           "kernel/manager/pkg_observer.c": "sha256:24f4b52a7a75c0c011270693cdc70fb4248b61d42defc75864dcab7def31f8b8",
           "kernel/runtime/ksud_integration.c": "sha256:f8ecf93d039c5cccc3adf601f13fccacd20ece6e3cce83abe1f75a4821c1331d",
-          "kernel/selinux/rules.c": "sha256:a5475d98b7280366055a7c07f50753abbed6eb4ad2d871cd9fd33f2eebe41eea",
+          "kernel/selinux/rules.c": "sha256:9cdd0079c83c616977e0994809b3c3c6a3bd86e4878b43b3d6fa4d04aa26de79",
           "kernel/selinux/selinux.c": "sha256:c22331a2db5ee3bbb53234e51c04e98054281cb1a4d06550bb1413c817b985dc",
           "kernel/selinux/selinux.h": "sha256:d2477e1f5c208554246ade801a039a459fe401a86f7077bca71b225c40ba566d",
           "kernel/supercall/dispatch.c": "sha256:e77e004bb2d713769444598ef3e8fb1fbf21ecc694ad865e0bd928955200095c",
