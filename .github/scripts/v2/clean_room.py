@@ -176,6 +176,11 @@ def verify(work, report):
 
     ok, errors = verify_patch_manifest(ROOT)
     require(ok, str(errors))
+    # P3: full provenance coherence (state/BASELINE/manifest/fixtures/policy)
+    # on the checkout, read-only, before any reconstruction work.
+    from .manifests.advance import verify_provenance
+    ok, errors = verify_provenance(ROOT)
+    require(ok, "provenance verification failed: " + str(errors))
     manifest = json.loads((ROOT / "patches/manifest.json").read_text())["patches"]
     baselines = {}
     for entry in manifest:

@@ -89,6 +89,23 @@ jobs:
           git config user.name "yapixel"
           git config user.email "yapixel@users.noreply.github.com"
 
+      # P3: a ksu_commit override must first produce a whitelisted advance
+      # plan (state/BASELINE/bundle/manifest only, reviewed_revision never
+      # moves) against the fetched checkout; anything else fails closed
+      # before generation. No override -> step skipped, behavior unchanged.
+      # Dry-run only: the pipeline below remains the sole publisher.
+      - name: Validate ksu_commit Override Advance Plan (provenance, dry-run)
+        if: ${{ github.event.inputs.ksu_commit != '' }}
+        env:
+          KSU_OVERRIDE: ${{ github.event.inputs.ksu_commit }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.github/scripts python3 -m v2.manifests.advance \
+            --source backslashxx_kernelsu \
+            --commit "$KSU_OVERRIDE" \
+            --source-tree clean_ksu \
+            --dry-run
+
       - name: Run Patch 11 Authoritative Pipeline (Generate -> Candidate -> Validate -> Promote -> Deliver)
         env:
           EXPECTED_CANDIDATE_SHA256: ${{ github.event.inputs.expected_candidate_sha256 || '' }}

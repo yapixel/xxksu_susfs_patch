@@ -37,6 +37,7 @@ from typing import Mapping, Optional, Sequence, Tuple
 
 from .adapters.xxksu import PATCH11_CANONICAL_FILES, generate_patch11
 from .engine.diff_parser import parse_patch
+from .manifests.advance import verify_provenance
 from .manifests.patch_manifest import verify_patch_manifest, generate_patch_manifest, format_manifest
 from .semantic.gate import verify_semantic_gate_for_pipeline
 from .semantic.registry import SemanticRegistry
@@ -422,6 +423,20 @@ def _publish_metadata(updates: Mapping[Path, bytes], repo_root: Path) -> None:
             raise PromotionError("Manifest consistency check failed:\n" + "\n".join(errors))
 
 
+def _verify_provenance_after_publish(repo_root: Path) -> None:
+    """Fail closed before delivery if published records are incoherent (P3).
+
+    Runs after _publish_metadata in both promotion paths; a failure leaves
+    the working tree unpublished (no commit/push) rather than delivering
+    state/BASELINE/manifest records that disagree with each other.
+    """
+    ok, errors = verify_provenance(repo_root)
+    if not ok:
+        raise PromotionError(
+            "post-publish provenance verification failed:\n"
+            + "\n".join(f"  - {e}" for e in errors))
+
+
 def _resolve_repo_slug(repo_root: Path, git_remote: str) -> Optional[str]:
     """Resolve GitHub owner/repo slug from GITHUB_REPOSITORY or git remote URL."""
     slug = os.environ.get("GITHUB_REPOSITORY")
@@ -730,6 +745,7 @@ def deliver_multi_candidates(
             raise PromotionError(f"Promoted file at {public_path} does not match candidate bytes")
 
     _publish_metadata(metadata_updates, repo_root)
+    _verify_provenance_after_publish(repo_root)
 
     if not write_back:
         return True, False, None, candidate_shas
@@ -1080,6 +1096,7 @@ def run_pipeline(
             )
 
         _publish_metadata(metadata_updates, repo_root)
+        _verify_provenance_after_publish(repo_root)
         updated_upstream_state = Path(".github/upstream-state.json") in metadata_updates
 
         # Step 6: Delivery / Write-Back (origin/main)

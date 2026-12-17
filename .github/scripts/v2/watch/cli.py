@@ -255,6 +255,16 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
 
+    # P3 provenance precheck: incoherent accepted records fail closed
+    # before any classification/dispatch, so a hand-edited state field can
+    # never be laundered into a SAFE dispatch. Read-only.
+    from ..manifests.advance import verify_provenance
+    provenance_ok, provenance_errors = verify_provenance(args.repo_root)
+    if not provenance_ok:
+        logger.error("Provenance verification failed; refusing to watch/dispatch: %s",
+                     provenance_errors)
+        return 1
+
     watcher = UpstreamWatcher(repo_root=args.repo_root, state_path=args.state_file)
     logger.info("Running upstream watch checks (dry_run=%s, source=%s)...", args.dry_run, args.source)
     report = watcher.run_all(fetch_remote=not args.dry_run, source_filter=args.source)
