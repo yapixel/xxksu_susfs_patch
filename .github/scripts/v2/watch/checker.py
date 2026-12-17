@@ -323,7 +323,13 @@ class UpstreamWatcher:
         try:
             # Create a source bundle from the fetched files
             temp_bundle = create_source_bundle("xxksu", "main", fetched_contents)
-            candidate_patch = generate_patch11(temp_bundle)
+            candidate_patch = generate_patch11(temp_bundle, self.repo_root)
+            # Production-equivalence precheck (P1): deterministic regeneration,
+            # same generator/policy as pipeline; record candidate SHA for the
+            # production-side expected-SHA comparison (warning-only for now).
+            if generate_patch11(temp_bundle, self.repo_root) != candidate_patch:
+                raise ValueError("Patch 11 precheck regeneration mismatch (non-deterministic)")
+            candidate_sha256 = hashlib.sha256(candidate_patch.encode("utf-8")).hexdigest()
 
             # Strictly apply to verify 0 rejects, 0 fuzz
             apply_patch_to_bundle(temp_bundle, candidate_patch)
@@ -342,6 +348,7 @@ class UpstreamWatcher:
                          "Candidate Patch 11 generated and verified with exact application."),
                 candidate_patch=candidate_patch,
                 candidate_patch_name="11_enable_susfs_for_ksu.patch",
+                candidate_sha256=candidate_sha256,
                 reproduction_command=repro_cmd,
             )
         except Exception as exc:
@@ -566,6 +573,12 @@ class UpstreamWatcher:
             with tempfile.TemporaryDirectory(prefix="susfs-watch-") as td:
                 checkout = fetch_git_checkout(repo_url, new_commit, Path(td) / "susfs")
                 candidate_patch_text = generate(patch_id, checkout, self.repo_root, advance=True)[0]
+                # D3 conservative precheck: generation determinism only (exact
+                # apply / Kbuild / symbol closure stay in production validators).
+                # Record candidate SHA for production expected-SHA comparison.
+                if generate(patch_id, checkout, self.repo_root, advance=True)[0] != candidate_patch_text:
+                    raise ValueError("Patch 51 precheck regeneration mismatch (non-deterministic)")
+            candidate_sha256 = hashlib.sha256(candidate_patch_text.encode("utf-8")).hexdigest()
         except Exception as exc:
             return SourceResult(
                 source_id=source_id,
@@ -592,6 +605,7 @@ class UpstreamWatcher:
             details=f"Safe upstream SuSFS update detected on {target_id}. Candidate Patch 51 generated and verified with 0 rejects, 0 fuzz.",
             candidate_patch=candidate_patch_text,
             candidate_patch_name=patch_file,
+            candidate_sha256=candidate_sha256,
             reproduction_command=repro_cmd,
         )
 

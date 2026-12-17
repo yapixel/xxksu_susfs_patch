@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -39,6 +40,42 @@ def generate_markdown_summary(report: WatchReport, state_path: Path = Path(".git
     return "\n".join(lines)
 
 
+def build_dispatch_plan(report: WatchReport) -> dict:
+    """Dispatch plan for SAFE candidates, incl. precheck candidate SHAs (P1).
+
+    expected_*_candidate_sha256 is the watcher precheck candidate SHA-256;
+    production workflows receive it as an optional input and compare against
+    their own generated candidate (warning-only until Ito approves hard-fail).
+    """
+    plan = {
+        "dispatch_11": False,
+        "ksu_commit": None,
+        "expected_candidate_sha256": None,
+        "dispatch_51": False,
+        "sultan_susfs_commit": None,
+        "expected_sultan_candidate_sha256": None,
+        "gki_susfs_commit": None,
+        "expected_gki_candidate_sha256": None,
+    }
+    for r in report.results:
+        if r.classification != WatchClassification.SAFE_REGEN_CANDIDATE:
+            continue
+        sha = r.candidate_sha256 or (
+            hashlib.sha256(r.candidate_patch.encode("utf-8")).hexdigest()
+            if r.candidate_patch else None
+        )
+        if r.source_id == "backslashxx_kernelsu":
+            plan["dispatch_11"] = True
+            plan["ksu_commit"] = r.new_identity
+            plan["expected_candidate_sha256"] = sha
+        elif r.source_id in ("susfs_sultan", "susfs_gki"):
+            target = r.source_id.removeprefix("susfs_")
+            plan["dispatch_51"] = True
+            plan[target + "_susfs_commit"] = r.new_identity
+            plan[f"expected_{target}_candidate_sha256"] = sha
+    return plan
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Upstream Watch & Auto-Maintenance (Phase 1)")
     parser.add_argument("--state-file", type=Path, default=Path(".github/upstream-state.json"), help="Path to upstream state JSON")
@@ -65,22 +102,7 @@ def main(argv: list[str] | None = None) -> int:
                 cand_path.write_text(r.candidate_patch, encoding="utf-8")
                 logger.info("Saved candidate patch to %s", cand_path)
 
-    # Prepare automated pipeline dispatch plan for verified safe candidates
-    dispatch_plan = {
-        "dispatch_11": False,
-        "ksu_commit": None,
-        "dispatch_51": False,
-        "sultan_susfs_commit": None,
-        "gki_susfs_commit": None,
-    }
-    for r in report.results:
-        if r.classification == WatchClassification.SAFE_REGEN_CANDIDATE:
-            if r.source_id == "backslashxx_kernelsu":
-                dispatch_plan["dispatch_11"] = True
-                dispatch_plan["ksu_commit"] = r.new_identity
-            elif r.source_id in ("susfs_sultan", "susfs_gki"):
-                dispatch_plan["dispatch_51"] = True
-                dispatch_plan[r.source_id.removeprefix("susfs_") + "_susfs_commit"] = r.new_identity
+    dispatch_plan = build_dispatch_plan(report)
 
     if dispatch_plan["dispatch_11"] or dispatch_plan["dispatch_51"]:
         args.candidate_dir.mkdir(parents=True, exist_ok=True)

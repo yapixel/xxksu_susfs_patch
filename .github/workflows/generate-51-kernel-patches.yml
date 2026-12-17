@@ -15,6 +15,14 @@ on:
         description: "Exact discovered GKI SuSFS SHA (empty: accepted revision)"
         required: false
         default: ""
+      expected_sultan_candidate_sha256:
+        description: "Watcher precheck Sultan Patch 51 candidate SHA-256 (empty: skip; mismatch warning-only)"
+        required: false
+        default: ""
+      expected_gki_candidate_sha256:
+        description: "Watcher precheck GKI Patch 51 candidate SHA-256 (empty: skip; mismatch warning-only)"
+        required: false
+        default: ""
   push:
     branches:
       - main
@@ -124,14 +132,21 @@ jobs:
           cp -r "${{ github.workspace }}/susfs_src/kernel_patches/include/linux/susfs_def.h" include/linux/
 
       - name: Run Patch 51 Candidate Validation (Sultan 6.1)
+        env:
+          EXPECTED_CANDIDATE_SHA256: ${{ github.event.inputs.expected_sultan_candidate_sha256 || '' }}
         run: |
           set -euo pipefail
           echo "🚀 Running Candidate Generation & Validation for sultan-android14-6.1-patch51..."
+          ARGS=()
+          if [ -n "$EXPECTED_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256 "$EXPECTED_CANDIDATE_SHA256" )
+          fi
           PYTHONPATH="${{ github.workspace }}/.github/scripts" python3 -m v2.pipeline \
             --patch-id sultan-android14-6.1-patch51 \
             --upstream-input susfs_src \
             --target-tree kernel_tree \
-            --candidate-dir candidate_patches
+            --candidate-dir candidate_patches \
+            "${ARGS[@]}"
 
 
       - name: Real Kbuild objects and SuSFS symbol closure (sultan)
@@ -239,14 +254,21 @@ jobs:
           cp -r "${{ github.workspace }}/susfs_src/kernel_patches/include/linux/susfs_def.h" include/linux/
 
       - name: Run Patch 51 Candidate Validation (r38 Compatibility)
+        env:
+          EXPECTED_CANDIDATE_SHA256: ${{ github.event.inputs.expected_gki_candidate_sha256 || '' }}
         run: |
           set -euo pipefail
           echo "🚀 Running Candidate Generation & Validation for gki-android16-6.12-r38-patch51..."
+          ARGS=()
+          if [ -n "$EXPECTED_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256 "$EXPECTED_CANDIDATE_SHA256" )
+          fi
           PYTHONPATH="${{ github.workspace }}/.github/scripts" python3 -m v2.pipeline \
             --patch-id gki-android16-6.12-r38-patch51 \
             --upstream-input susfs_src \
             --target-tree kernel_tree \
-            --candidate-dir candidate_patches
+            --candidate-dir candidate_patches \
+            "${ARGS[@]}"
 
 
       - name: Real Kbuild objects and SuSFS symbol closure (gki)
@@ -304,6 +326,9 @@ jobs:
           path: candidate_patches/gki-android16-6.12-r38-patch51
 
       - name: Atomic Promotion & Delivery
+        env:
+          EXPECTED_SULTAN_CANDIDATE_SHA256: ${{ github.event.inputs.expected_sultan_candidate_sha256 || '' }}
+          EXPECTED_GKI_CANDIDATE_SHA256: ${{ github.event.inputs.expected_gki_candidate_sha256 || '' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -318,11 +343,19 @@ jobs:
               assert images and all(x["applied"] == x["postimage"] for x in images.values())
           PY
           echo "Executing Single Atomic Promotion & Delivery for Patch 51..."
+          ARGS=()
+          if [ -n "$EXPECTED_SULTAN_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256-target "sultan-android14-6.1-patch51:$EXPECTED_SULTAN_CANDIDATE_SHA256" )
+          fi
+          if [ -n "$EXPECTED_GKI_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256-target "gki-android16-6.12-r38-patch51:$EXPECTED_GKI_CANDIDATE_SHA256" )
+          fi
           PYTHONPATH="${{ github.workspace }}/.github/scripts" python3 -m v2.pipeline \
             --deliver-candidates \
             --candidate-target sultan-android14-6.1-patch51:candidate_patches/sultan-android14-6.1-patch51/51_deinlined_susfs_hooks_sultan-android14-6.1.patch \
             --candidate-target gki-android16-6.12-r38-patch51:candidate_patches/gki-android16-6.12-r38-patch51/51_deinlined_susfs_hooks_android16-6.12-2025-09_r38.patch \
-            --write-back
+            --write-back \
+            "${ARGS[@]}"
 
       - name: Generate Statistics Report
         run: |

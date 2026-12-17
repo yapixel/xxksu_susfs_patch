@@ -7,6 +7,10 @@ on:
         description: "Authoritative KernelSU Commit to Test"
         required: false
         default: ""
+      expected_candidate_sha256:
+        description: "Watcher precheck candidate SHA-256 (empty: skip; mismatch is warning-only)"
+        required: false
+        default: ""
   push:
     branches:
       - main
@@ -86,16 +90,23 @@ jobs:
           git config user.email "yapixel@users.noreply.github.com"
 
       - name: Run Patch 11 Authoritative Pipeline (Generate -> Candidate -> Validate -> Promote -> Deliver)
+        env:
+          EXPECTED_CANDIDATE_SHA256: ${{ github.event.inputs.expected_candidate_sha256 || '' }}
         run: |
           set -euo pipefail
           echo "🚀 Running Authoritative Pipeline for xxksu-patch11..."
+          ARGS=()
+          if [ -n "$EXPECTED_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256 "$EXPECTED_CANDIDATE_SHA256" )
+          fi
           PYTHONPATH="${{ github.workspace }}/.github/scripts" python3 -m v2.pipeline \
             --patch-id xxksu-patch11 \
             --upstream-input clean_ksu \
             --target-tree clean_ksu \
             --candidate-dir candidate_patches \
             --promote \
-            --write-back
+            --write-back \
+            "${ARGS[@]}"
 
       - name: Verify Single-Pass Mutation (Clean 9 Files Modified)
         run: |

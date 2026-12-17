@@ -175,5 +175,45 @@ class TestPipelineArchitecture(unittest.TestCase):
         self.assertFalse(valid2, "Second application to already-patched tree must fail closed")
 
 
+
+class TestExpectedCandidateSha(unittest.TestCase):
+    """P1: production vs watcher-precheck candidate SHA comparison.
+
+    Mismatch is warning-only (conservative default, SAFE_REGEN_DESIGN §8);
+    it must never raise / hard-fail production.
+    """
+
+    def test_match_mismatch_and_missing(self):
+        import io
+        import os
+        from contextlib import redirect_stdout
+        from v2.pipeline import check_expected_candidate_sha
+        actual = "a" * 64
+        with tempfile.TemporaryDirectory() as td:
+            summary = Path(td) / "summary.md"
+            with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(
+                        check_expected_candidate_sha("xxksu-patch11", actual, actual), "match")
+                    self.assertEqual(
+                        check_expected_candidate_sha("xxksu-patch11", actual, "sha256:" + actual), "match")
+                    # Mismatch: warning, no exception.
+                    self.assertEqual(
+                        check_expected_candidate_sha("xxksu-patch11", actual, "b" * 64), "mismatch")
+                    # Missing/empty (manual dispatch): skipped.
+                    self.assertEqual(
+                        check_expected_candidate_sha("xxksu-patch11", actual, None), "skipped")
+                    self.assertEqual(
+                        check_expected_candidate_sha("xxksu-patch11", actual, ""), "skipped")
+            text = out.getvalue()
+            self.assertIn("EXPECTED_CANDIDATE_SHA_MATCH", text)
+            self.assertIn("EXPECTED_CANDIDATE_SHA_MISMATCH", text)
+            self.assertIn("::warning::", text)
+            summary_text = summary.read_text(encoding="utf-8")
+            self.assertIn("EXPECTED_CANDIDATE_SHA_MATCH", summary_text)
+            self.assertIn("EXPECTED_CANDIDATE_SHA_MISMATCH", summary_text)
+
+
 if __name__ == "__main__":
     unittest.main()

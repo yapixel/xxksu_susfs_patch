@@ -845,5 +845,45 @@ class XxksuDependencyRewriteTests(unittest.TestCase):
             self.assertEqual(ret, 1)
 
 
+
+class DispatchCandidateShaTests(unittest.TestCase):
+    """P1: dispatch.json carries watcher precheck candidate SHA-256."""
+
+    def _result(self, source_id, sha=None, patch_text=None):
+        return SourceResult(
+            source_id=source_id, source_type="authoritative",
+            classification=WatchClassification.SAFE_REGEN_CANDIDATE,
+            old_identity="1" * 40, new_identity="2" * 40,
+            old_content_hash="sha256:0000", new_content_hash="sha256:1111",
+            candidate_patch=patch_text, candidate_patch_name="x.patch",
+            candidate_sha256=sha,
+        )
+
+    def test_dispatch_plan_carries_candidate_shas(self):
+        from v2.watch.cli import build_dispatch_plan
+        sha11, sha_s, sha_g = "a" * 64, "b" * 64, "c" * 64
+        report = WatchReport(results=(
+            self._result("backslashxx_kernelsu", sha11),
+            self._result("susfs_sultan", sha_s),
+            self._result("susfs_gki", sha_g),
+        ), timestamp="2026-12-17T00:00:00Z")
+        plan = build_dispatch_plan(report)
+        self.assertTrue(plan["dispatch_11"])
+        self.assertEqual(plan["expected_candidate_sha256"], sha11)
+        self.assertTrue(plan["dispatch_51"])
+        self.assertEqual(plan["expected_sultan_candidate_sha256"], sha_s)
+        self.assertEqual(plan["expected_gki_candidate_sha256"], sha_g)
+
+    def test_dispatch_plan_falls_back_to_candidate_bytes(self):
+        from v2.watch.cli import build_dispatch_plan
+        text = "diff --git a/a b/a\n"
+        report = WatchReport(results=(self._result("backslashxx_kernelsu", None, text),),
+                               timestamp="2026-12-17T00:00:00Z")
+        plan = build_dispatch_plan(report)
+        self.assertEqual(plan["expected_candidate_sha256"],
+                         hashlib.sha256(text.encode("utf-8")).hexdigest())
+        self.assertIsNone(plan["expected_sultan_candidate_sha256"])
+
+
 if __name__ == "__main__":
     unittest.main()

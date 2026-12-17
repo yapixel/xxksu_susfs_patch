@@ -33,6 +33,9 @@ class SourceResult:
     details: str = ""
     candidate_patch: Optional[str] = None
     candidate_patch_name: Optional[str] = None
+    # SHA-256 (hex, no prefix) of candidate_patch bytes from watcher precheck;
+    # production compares its own candidate against this (warning-only, P1).
+    candidate_sha256: Optional[str] = None
     reproduction_command: str = ""
 
     def requires_escalation(self) -> bool:
@@ -57,6 +60,7 @@ class SourceResult:
             "details": self.details,
             "has_candidate_patch": bool(self.candidate_patch),
             "candidate_patch_name": self.candidate_patch_name,
+            "candidate_sha256": self.candidate_sha256,
             "reproduction_command": self.reproduction_command,
         }
 
