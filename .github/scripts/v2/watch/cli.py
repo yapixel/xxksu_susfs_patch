@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+from dataclasses import replace
 import json
 import logging
 import os
 from pathlib import Path
 import sys
 
-from .checker import UpstreamWatcher
+from .checker import (
+    UpstreamWatcher,
+    candidate_sha256,
+    circuit_open,
+    dispatch_failure_count,
+    dispatch_ledger,
+    idempotency_key,
+)
 from .escalation import close_resolved_issues, escalate_issue
 from .dashboard import render_source_identity
 from .model import WatchClassification, WatchReport
@@ -40,12 +47,54 @@ def generate_markdown_summary(report: WatchReport, state_path: Path = Path(".git
     return "\n".join(lines)
 
 
-def build_dispatch_plan(report: WatchReport) -> dict:
-    """Dispatch plan for SAFE candidates, incl. precheck candidate SHAs (P1).
+# D4 (pending Ito): IRRELEVANT_CHANGE auto-advance is NOT enabled. This switch
+# only records intent; enabling it does not dispatch until D4 is approved and
+# the METADATA_ONLY promotion path is implemented.
+def irrelevant_advance_enabled(env=None) -> bool:
+    env = os.environ if env is None else env
+    return str(env.get("XXKSU_IRRELEVANT_ADVANCE", "")).strip().lower() in ("1", "true", "yes")
 
-    expected_*_candidate_sha256 is the watcher precheck candidate SHA-256;
-    production workflows receive it as an optional input and compare against
-    their own generated candidate (warning-only until Ito approves hard-fail).
+
+def result_candidate_sha256(result):
+    return result.candidate_sha256 or candidate_sha256(result.candidate_patch)
+
+
+def result_idempotency_key(result) -> str:
+    return idempotency_key(result.source_id, result.old_identity,
+                           result.new_identity,
+                           result_candidate_sha256(result))
+
+
+def apply_circuit_breaker(results, ledger):
+    """SAFE candidate whose dispatch identity already failed >=2x becomes a
+    SEMANTIC_DRIFT escalation instead of being auto-dispatched again.
+    Clearing (D5 default, pending Ito): manual production dispatch, or
+    removing/annotating the ledger failures in upstream-state.json."""
+    guarded = []
+    for r in results:
+        if r.classification == WatchClassification.SAFE_REGEN_CANDIDATE:
+            key = result_idempotency_key(r)
+            if circuit_open(ledger, key):
+                failures = dispatch_failure_count(ledger, key)
+                logger.error("Dispatch circuit open for %s (%s failures, key %s); escalating",
+                             r.source_id, failures, key[:12])
+                r = replace(
+                    r, classification=WatchClassification.SEMANTIC_DRIFT,
+                    candidate_patch=None, candidate_patch_name=None,
+                    details=(r.details + f" Dispatch suppressed: idempotency_key {key} "
+                             f"already failed {failures} times (circuit breaker); "
+                             "manual dispatch or ledger cleanup required.").strip())
+        guarded.append(r)
+    return tuple(guarded)
+
+
+def build_dispatch_plan(report, ledger=()) -> dict:
+    """Dispatch plan for SAFE candidates.
+
+    Includes P1 precheck candidate SHAs (expected_*_candidate_sha256;
+    production compares warning-only until Ito approves hard-fail) and P2
+    idempotency keys / ledger entries. Additive keys; existing consumers
+    ignore unknown keys.
     """
     plan = {
         "dispatch_11": False,
@@ -56,14 +105,20 @@ def build_dispatch_plan(report: WatchReport) -> dict:
         "expected_sultan_candidate_sha256": None,
         "gki_susfs_commit": None,
         "expected_gki_candidate_sha256": None,
+        "idempotency_keys": {},
+        "dispatches": [],
+        "ledger_entries": [],
+        "irrelevant_advance_enabled": irrelevant_advance_enabled(),
+        "irrelevant_changes": [r.source_id for r in report.results
+                               if r.classification == WatchClassification.IRRELEVANT_CHANGE],
     }
+    workflows = {"backslashxx_kernelsu": "generate-11-ksu-patch.yml",
+                 "susfs_sultan": "generate-51-kernel-patches.yml",
+                 "susfs_gki": "generate-51-kernel-patches.yml"}
     for r in report.results:
         if r.classification != WatchClassification.SAFE_REGEN_CANDIDATE:
             continue
-        sha = r.candidate_sha256 or (
-            hashlib.sha256(r.candidate_patch.encode("utf-8")).hexdigest()
-            if r.candidate_patch else None
-        )
+        sha = result_candidate_sha256(r)
         if r.source_id == "backslashxx_kernelsu":
             plan["dispatch_11"] = True
             plan["ksu_commit"] = r.new_identity
@@ -73,6 +128,22 @@ def build_dispatch_plan(report: WatchReport) -> dict:
             plan["dispatch_51"] = True
             plan[target + "_susfs_commit"] = r.new_identity
             plan[f"expected_{target}_candidate_sha256"] = sha
+        else:
+            continue
+        key = result_idempotency_key(r)
+        plan["idempotency_keys"][r.source_id] = key
+        plan["dispatches"].append({
+            "source_id": r.source_id, "workflow": workflows[r.source_id],
+            "old_commit": r.old_identity, "new_commit": r.new_identity,
+            "candidate_sha256": sha, "idempotency_key": key,
+        })
+        # Proposed record for the future ledger write-back; watcher is
+        # read-only and does not persist this itself (see checker notes).
+        plan["ledger_entries"].append({
+            "idempotency_key": key, "source_id": r.source_id,
+            "old_commit": r.old_identity, "new_commit": r.new_identity,
+            "dispatched_at": report.timestamp, "result": "dispatched",
+        })
     return plan
 
 
@@ -93,6 +164,21 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("Running upstream watch checks (dry_run=%s, source=%s)...", args.dry_run, args.source)
     report = watcher.run_all(fetch_remote=not args.dry_run, source_filter=args.source)
 
+    # P2 failure circuit breaker, from the optional state dispatch_ledger
+    # (absent in old state files == empty == never open).
+    try:
+        ledger = dispatch_ledger(json.loads(args.state_file.read_text(encoding="utf-8")))
+    except Exception as exc:
+        logger.warning("Could not read dispatch_ledger from %s: %s", args.state_file, exc)
+        ledger = ()
+    guarded = apply_circuit_breaker(report.results, ledger)
+    if guarded != report.results:
+        report = WatchReport(results=guarded, timestamp=report.timestamp,
+                             escalations=report.escalations)
+    if irrelevant_advance_enabled():
+        logger.warning("XXKSU_IRRELEVANT_ADVANCE set but D4 auto-advance is not "
+                       "implemented/enabled; IRRELEVANT_CHANGE will not dispatch.")
+
     # Save candidate patches
     if report.has_candidates:
         args.candidate_dir.mkdir(parents=True, exist_ok=True)
@@ -102,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
                 cand_path.write_text(r.candidate_patch, encoding="utf-8")
                 logger.info("Saved candidate patch to %s", cand_path)
 
-    dispatch_plan = build_dispatch_plan(report)
+    dispatch_plan = build_dispatch_plan(report, ledger)
 
     if dispatch_plan["dispatch_11"] or dispatch_plan["dispatch_51"]:
         args.candidate_dir.mkdir(parents=True, exist_ok=True)

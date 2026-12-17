@@ -73,11 +73,36 @@ jobs:
         if: success() && (github.event.inputs.dry_run || 'false') != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONPATH: .github/scripts
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json, subprocess
           from pathlib import Path
+
+          from v2.watch.checker import duplicate_dispatch_suppressed
+
+          def suppressed(workflow, keys):
+              """48h duplicate guard. Production runs do not echo the
+              idempotency key yet, so this cannot false-suppress; it starts
+              suppressing once run titles carry the key. gh failure is
+              fail-open (previous behaviour) with a visible warning."""
+              if not keys:
+                  return False
+              try:
+                  out = subprocess.run(
+                      ["gh", "run", "list", "--workflow", workflow, "--limit", "50",
+                       "--json", "createdAt,status,conclusion,displayTitle"],
+                      check=True, capture_output=True, text=True).stdout
+                  runs = json.loads(out)
+              except Exception as exc:
+                  print(f"WARNING: duplicate check for {workflow} failed ({exc}); dispatching as before.")
+                  return False
+              return any(duplicate_dispatch_suppressed(runs, k) for k in keys)
+
+          def keys_for(data, workflow):
+              return [d["idempotency_key"] for d in data.get("dispatches", [])
+                      if d.get("workflow") == workflow and d.get("idempotency_key")]
 
           dispatch_path = Path("candidate_patches/dispatch.json")
           if not dispatch_path.is_file():
@@ -85,7 +110,10 @@ jobs:
               exit(0)
 
           data = json.loads(dispatch_path.read_text(encoding="utf-8"))
-          if data.get("dispatch_11") and data.get("ksu_commit"):
+          if data.get("dispatch_11") and data.get("ksu_commit") and suppressed(
+                  "generate-11-ksu-patch.yml", keys_for(data, "generate-11-ksu-patch.yml")):
+              print("Dispatch suppressed (duplicate within 48h): generate-11-ksu-patch.yml")
+          elif data.get("dispatch_11") and data.get("ksu_commit"):
               commit = data["ksu_commit"]
               print(f"🚀 Auto-dispatching generate-11-ksu-patch.yml for KSU @ {commit}...")
               inputs = ["-f", f"ksu_commit={commit}"]
@@ -95,7 +123,10 @@ jobs:
                   ["gh", "workflow", "run", "generate-11-ksu-patch.yml", *inputs],
                   check=True,
               )
-          if data.get("dispatch_51"):
+          if data.get("dispatch_51") and suppressed(
+                  "generate-51-kernel-patches.yml", keys_for(data, "generate-51-kernel-patches.yml")):
+              print("Dispatch suppressed (duplicate within 48h): generate-51-kernel-patches.yml")
+          elif data.get("dispatch_51"):
               print("🚀 Auto-dispatching generate-51-kernel-patches.yml...")
               inputs = [x for key in ("sultan_susfs_commit", "gki_susfs_commit",
                                       "expected_sultan_candidate_sha256",

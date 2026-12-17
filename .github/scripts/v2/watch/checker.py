@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import logging
@@ -56,6 +57,110 @@ def compute_composite_hash(file_hashes: Mapping[str, str]) -> str:
     canonical = json.dumps(dict(sorted(file_hashes.items())), sort_keys=True)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return f"sha256:{digest}"
+
+
+# --- Dispatch guards (P2): blocked commits, idempotency, failure circuit ---
+# Optional state fields, backward compatible (absent == empty):
+#   sources.authoritative.<id>.blocked_commits: [commit, ...]  (manual veto)
+#   dispatch_ledger: [{idempotency_key, source_id, old_commit, new_commit,
+#                      dispatched_at, result}]  result in dispatched|success|failure
+# The watcher is read-only (contents: read), so it only *reads* the ledger;
+# recording production outcomes back into state is a separate write-back step
+# (pending D5). Until then the ledger is maintained manually / by that step,
+# and duplicate suppression in upstream-watch.yml is the live guard.
+
+DISPATCH_FAILURE_LIMIT = 2
+DUPLICATE_WINDOW_HOURS = 48
+
+
+def blocked_commits(info: Mapping[str, Any]) -> Tuple[str, ...]:
+    """Manually vetoed discovered commits for one source; absent/invalid == ()."""
+    raw = info.get("blocked_commits") if isinstance(info, Mapping) else None
+    if not isinstance(raw, (list, tuple)):
+        return ()
+    return tuple(c for c in raw if isinstance(c, str) and c)
+
+
+def candidate_sha256(candidate_patch: Optional[str]) -> Optional[str]:
+    if not candidate_patch:
+        return None
+    return hashlib.sha256(candidate_patch.encode("utf-8")).hexdigest()
+
+
+def idempotency_key(source_id: str, old_commit: str, new_commit: str,
+                    candidate_sha: Optional[str] = None) -> str:
+    """sha256(source_id + old + new + candidate_sha256-if-any), NUL-separated
+    so field boundaries cannot collide. Same inputs -> same key across runs."""
+    parts = [source_id, old_commit, new_commit]
+    if candidate_sha:
+        parts.append(candidate_sha.removeprefix("sha256:"))
+    return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
+
+
+def dispatch_ledger(state: Mapping[str, Any]) -> Tuple[Mapping[str, Any], ...]:
+    raw = state.get("dispatch_ledger") if isinstance(state, Mapping) else None
+    if not isinstance(raw, (list, tuple)):
+        return ()
+    return tuple(e for e in raw if isinstance(e, Mapping))
+
+
+def dispatch_failure_count(ledger: Sequence[Mapping[str, Any]], key: str) -> int:
+    return sum(1 for e in ledger
+               if e.get("idempotency_key") == key and e.get("result") == "failure")
+
+
+def circuit_open(ledger: Sequence[Mapping[str, Any]], key: str,
+                 limit: int = DISPATCH_FAILURE_LIMIT) -> bool:
+    """True once the same dispatch identity has failed >= limit times."""
+    return dispatch_failure_count(ledger, key) >= limit
+
+
+def _parse_run_time(value: Any) -> Optional[datetime.datetime]:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.timezone.utc)
+
+
+def duplicate_dispatch_suppressed(runs: Sequence[Mapping[str, Any]], key: str,
+                                  now: Optional[datetime.datetime] = None,
+                                  window_hours: int = DUPLICATE_WINDOW_HOURS) -> bool:
+    """True if a recent workflow run already carries this idempotency key.
+
+    ``runs`` is ``gh run list --json createdAt,status,conclusion,displayTitle``
+    output. The key must appear in a run's displayTitle (production workflows
+    do not echo it yet, so this stays dormant rather than guessing by time
+    alone). Cancelled/skipped runs never suppress a retry.
+    """
+    if not key:
+        return False
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    cutoff = now - datetime.timedelta(hours=window_hours)
+    for run in runs:
+        if not isinstance(run, Mapping) or key not in str(run.get("displayTitle", "")):
+            continue
+        if run.get("status") == "completed" and run.get("conclusion") in ("cancelled", "skipped"):
+            continue
+        created = _parse_run_time(run.get("createdAt"))
+        if created is not None and cutoff <= created <= now:
+            return True
+    return False
+
+
+def _blocked_result(source_id: str, old_commit: str, new_commit: str,
+                    old_hash: str, repro_cmd: str) -> SourceResult:
+    return SourceResult(
+        source_id=source_id, source_type="authoritative",
+        classification=WatchClassification.SEMANTIC_DRIFT,
+        old_identity=old_commit, new_identity=new_commit,
+        old_content_hash=old_hash, new_content_hash=old_hash,
+        details=(f"Discovered commit {new_commit[:12]} is in blocked_commits "
+                 "for this source (manual veto); not dispatched. Remove it "
+                 "from .github/upstream-state.json to re-enable auto-dispatch."),
+        reproduction_command=repro_cmd)
 
 
 def fetch_remote_commit(repo_url: str, ref: str, retries: int = 3) -> str:
@@ -233,6 +338,9 @@ class UpstreamWatcher:
                 details=f"Upstream commit unchanged ({new_commit[:12]}).",
                 reproduction_command=repro_cmd,
             )
+
+        if new_commit in blocked_commits(info):
+            return _blocked_result(source_id, old_commit, new_commit, old_hash, repro_cmd)
 
         # Commit has changed. Fetch tracked files at new commit.
         try:
@@ -419,6 +527,9 @@ class UpstreamWatcher:
                 details=f"Upstream SuSFS commit unchanged ({new_commit[:12]}).",
                 reproduction_command=repro_cmd,
             )
+
+        if new_commit in blocked_commits(info):
+            return _blocked_result(source_id, old_commit, new_commit, old_hash, repro_cmd)
 
         # Commit changed, fetch tracked files
         try:
@@ -729,7 +840,16 @@ class UpstreamWatcher:
 
 
 __all__ = [
+    "DISPATCH_FAILURE_LIMIT",
+    "DUPLICATE_WINDOW_HOURS",
+    "blocked_commits",
+    "candidate_sha256",
+    "circuit_open",
     "compute_composite_hash",
+    "dispatch_failure_count",
+    "dispatch_ledger",
+    "duplicate_dispatch_suppressed",
+    "idempotency_key",
     "compute_normalized_patch_hash",
     "fetch_remote_commit",
     "fetch_git_files",

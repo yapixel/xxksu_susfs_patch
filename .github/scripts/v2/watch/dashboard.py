@@ -493,6 +493,10 @@ def render_source_identity(result: SourceResult, info: Mapping[str, Any]) -> str
         lines.append(f"- Accepted commit: {commit_link(accepted) or 'unavailable'}")
         if result.new_identity and result.new_identity != accepted:
             lines.append(f"- Discovered commit: {commit_link(result.new_identity) or 'unavailable'}")
+    blocked = info.get("blocked_commits") if isinstance(info, Mapping) else None
+    if isinstance(blocked, (list, tuple)) and blocked:
+        lines.append("- Blocked commits (manual veto, no auto-dispatch): "
+                     + ", ".join(f"`{str(c)[:12]}`" for c in blocked))
     if (result.classification != WatchClassification.NO_CHANGE
             and result.old_content_hash != result.new_content_hash
             and (reference or result.old_identity == result.new_identity)):
@@ -554,10 +558,27 @@ def render_dashboard_body(
         "",
     ]
     state_file = root / ".github" / "upstream-state.json"
-    sources = json.loads(state_file.read_text(encoding="utf-8")).get("sources", {}) if state_file.is_file() else {}
+    state_data = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {}
+    sources = state_data.get("sources", {}) if isinstance(state_data, dict) else {}
     for result in report.results:
         info = sources.get(result.source_type, {}).get(result.source_id, {})
         lines.extend([render_source_identity(result, info), ""])
+
+    # P2 dispatch guards: only rendered when state actually carries them
+    # (old state files without the optional fields render unchanged).
+    ledger = state_data.get("dispatch_ledger") if isinstance(state_data, dict) else None
+    failures: dict[str, int] = {}
+    if isinstance(ledger, (list, tuple)):
+        for entry in ledger:
+            if isinstance(entry, Mapping) and entry.get("result") == "failure" and entry.get("idempotency_key"):
+                key = str(entry["idempotency_key"])
+                failures[key] = failures.get(key, 0) + 1
+    if failures:
+        lines.extend(["## Dispatch Guards", ""])
+        for key, count in sorted(failures.items())[:10]:
+            marker = " — circuit open, auto-dispatch suppressed" if count >= 2 else ""
+            lines.append(f"- Dispatch failures: `{key[:12]}` × {count}{marker}")
+        lines.append("")
 
     # 2. Production Patches (from manifest.json)
     lines.append("")

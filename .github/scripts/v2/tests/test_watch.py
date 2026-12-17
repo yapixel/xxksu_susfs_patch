@@ -887,3 +887,158 @@ class DispatchCandidateShaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DispatchGuardTests(unittest.TestCase):
+    """P2: blocked_commits, idempotency key, duplicate suppression, circuit."""
+
+    def _safe(self, source_id="backslashxx_kernelsu"):
+        return SourceResult(
+            source_id=source_id, source_type="authoritative",
+            classification=WatchClassification.SAFE_REGEN_CANDIDATE,
+            old_identity="1" * 40, new_identity="2" * 40,
+            old_content_hash="sha256:0000", new_content_hash="sha256:1111",
+            candidate_patch="diff --git a/a b/a\n",
+            candidate_patch_name="11_enable_susfs_for_ksu.patch")
+
+    def test_idempotency_key_stable_and_sensitive(self):
+        from v2.watch.checker import candidate_sha256, idempotency_key
+        cand = candidate_sha256("diff --git a/a b/a\n")
+        key = idempotency_key("backslashxx_kernelsu", "1" * 40, "2" * 40, cand)
+        self.assertEqual(key, idempotency_key("backslashxx_kernelsu", "1" * 40, "2" * 40, cand))
+        self.assertEqual(key, hashlib.sha256(
+            "\0".join(["backslashxx_kernelsu", "1" * 40, "2" * 40, cand]).encode()).hexdigest())
+        self.assertNotEqual(key, idempotency_key("susfs_gki", "1" * 40, "2" * 40, cand))
+        self.assertNotEqual(key, idempotency_key("backslashxx_kernelsu", "1" * 40, "3" * 40, cand))
+        self.assertNotEqual(key, idempotency_key("backslashxx_kernelsu", "1" * 40, "2" * 40))
+        self.assertEqual(idempotency_key("s", "a", "b", "sha256:" + cand),
+                         idempotency_key("s", "a", "b", cand))
+
+    def test_old_state_without_guard_fields_is_compatible(self):
+        from v2.watch.checker import blocked_commits, circuit_open, dispatch_ledger
+        self.assertEqual(blocked_commits({}), ())
+        self.assertEqual(blocked_commits({"blocked_commits": "nope"}), ())
+        self.assertEqual(dispatch_ledger({}), ())
+        self.assertEqual(dispatch_ledger({"dispatch_ledger": [{"x": 1}, "junk"]}), ({"x": 1},))
+        self.assertFalse(circuit_open((), "k"))
+        # Shipped state carries the optional fields empty; schema unchanged.
+        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(data["dispatch_ledger"], [])
+        for info in data["sources"]["authoritative"].values():
+            self.assertEqual(info["blocked_commits"], [])
+
+    @patch("v2.watch.checker.fetch_git_files")
+    @patch("v2.watch.checker.fetch_remote_commit", return_value="2" * 40)
+    def test_blocked_commit_escalates_without_fetch_or_dispatch(self, _commit, mock_files):
+        watcher = UpstreamWatcher(repo_root=REPO_ROOT, state_path=STATE_FILE)
+        info = {"repository": "https://example.invalid/r.git", "ref": "main",
+                "commit": "1" * 40, "relevant_content_hash": "sha256:0000",
+                "tracked_files": {"kernel/ksu.c": "sha256:1111"},
+                "blocked_commits": ["2" * 40]}
+        for check in (lambda: watcher.check_backslashxx_kernelsu(info),
+                      lambda: watcher.check_susfs_authoritative(
+                          "susfs_gki", "gki-android16-6.12", info)):
+            res = check()
+            self.assertEqual(res.classification, WatchClassification.SEMANTIC_DRIFT)
+            self.assertTrue(res.requires_escalation())
+            self.assertIn("blocked_commits", res.details)
+        mock_files.assert_not_called()
+
+    def test_duplicate_suppression_window(self):
+        import datetime
+        from v2.watch.checker import duplicate_dispatch_suppressed
+        now = datetime.datetime(2026, 12, 17, 12, 0, tzinfo=datetime.timezone.utc)
+        key = "ab" * 32
+        def run(hours_ago, conclusion="failure", title=None):
+            ts = (now - datetime.timedelta(hours=hours_ago)).isoformat().replace("+00:00", "Z")
+            return {"createdAt": ts, "status": "completed", "conclusion": conclusion,
+                    "displayTitle": title if title is not None else f"dispatch {key}"}
+        self.assertTrue(duplicate_dispatch_suppressed([run(1)], key, now=now))
+        self.assertTrue(duplicate_dispatch_suppressed([run(47)], key, now=now))
+        self.assertFalse(duplicate_dispatch_suppressed([run(49)], key, now=now))
+        self.assertFalse(duplicate_dispatch_suppressed([run(1, "cancelled")], key, now=now))
+        self.assertFalse(duplicate_dispatch_suppressed([run(1, title="no key here")], key, now=now))
+        self.assertFalse(duplicate_dispatch_suppressed(
+            [{"createdAt": "junk", "status": "completed", "conclusion": "failure",
+              "displayTitle": key}], key, now=now))
+
+    def test_circuit_breaker_counts_and_cli_suppression(self):
+        from v2.watch.checker import circuit_open, dispatch_failure_count
+        from v2.watch.cli import apply_circuit_breaker, build_dispatch_plan, main, result_idempotency_key
+        import tempfile
+        res = self._safe()
+        key = result_idempotency_key(res)
+        one = [{"idempotency_key": key, "result": "failure"}]
+        two = one + [{"idempotency_key": key, "result": "failure"},
+                     {"idempotency_key": key, "result": "dispatched"},
+                     {"idempotency_key": "other", "result": "failure"}]
+        self.assertEqual(dispatch_failure_count(two, key), 2)
+        self.assertFalse(circuit_open(one, key))
+        self.assertTrue(circuit_open(two, key))
+        self.assertEqual(apply_circuit_breaker((res,), one)[0].classification,
+                         WatchClassification.SAFE_REGEN_CANDIDATE)
+        guarded = apply_circuit_breaker((res,), two)[0]
+        self.assertEqual(guarded.classification, WatchClassification.SEMANTIC_DRIFT)
+        self.assertTrue(guarded.requires_escalation())
+        self.assertIsNone(guarded.candidate_patch)
+        # End to end: ledger with 2 failures in state -> no dispatch.json.
+        report = WatchReport(results=(res,), timestamp="2026-12-17T00:00:00+00:00")
+        plan = build_dispatch_plan(report)
+        self.assertEqual(plan["idempotency_keys"], {"backslashxx_kernelsu": key})
+        self.assertEqual(plan["dispatches"][0]["workflow"], "generate-11-ksu-patch.yml")
+        self.assertEqual(plan["ledger_entries"][0]["result"], "dispatched")
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state.json"
+            state.write_text(json.dumps({"sources": {"authoritative": {}},
+                                         "dispatch_ledger": two}))
+            cand = Path(td) / "candidate_patches"
+            with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report):
+                self.assertEqual(main(["--state-file", str(state), "--candidate-dir",
+                                       str(cand), "--no-dashboard"]), 0)
+            self.assertFalse((cand / "dispatch.json").exists())
+
+    def test_irrelevant_change_never_dispatches_by_default_d4(self):
+        from v2.watch.cli import build_dispatch_plan, irrelevant_advance_enabled
+        self.assertFalse(irrelevant_advance_enabled({}))
+        res = SourceResult(source_id="susfs_gki", source_type="authoritative",
+                           classification=WatchClassification.IRRELEVANT_CHANGE,
+                           old_identity="1" * 40, new_identity="2" * 40,
+                           old_content_hash="sha256:0000", new_content_hash="sha256:0000")
+        plan = build_dispatch_plan(WatchReport(results=(res,), timestamp="t"))
+        self.assertFalse(plan["dispatch_11"] or plan["dispatch_51"])
+        self.assertEqual(plan["irrelevant_changes"], ["susfs_gki"])
+        self.assertFalse(plan["irrelevant_advance_enabled"])
+
+    def test_dashboard_renders_guards_only_when_present(self):
+        from v2.watch.dashboard import render_dashboard_body, render_source_identity
+        import shutil, tempfile
+        res = self._safe()
+        self.assertNotIn("Blocked commits", render_source_identity(res, {}))
+        info = {"repository": "https://github.com/RexxSU/KernelSU.git", "ref": "rebase",
+                "blocked_commits": ["2" * 40]}
+        self.assertIn("Blocked commits", render_source_identity(res, info))
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / ".github").mkdir()
+            (root / "patches").mkdir()
+            shutil.copyfile(REPO_ROOT / "patches/manifest.json", root / "patches/manifest.json")
+            state = {"sources": {"authoritative": {"backslashxx_kernelsu": info}},
+                     "dispatch_ledger": [{"idempotency_key": "ab" * 32, "result": "failure"}] * 2}
+            (root / ".github/upstream-state.json").write_text(json.dumps(state))
+            body = render_dashboard_body(
+                WatchReport(results=(res,), timestamp="2026-12-17T00:00:00+00:00"),
+                repo_root=root, revision="abc1234", branch="main")
+            self.assertIn("Dispatch Guards", body)
+            self.assertIn("circuit open", body)
+            # Old state without guard fields: no guard section.
+            state.pop("dispatch_ledger")
+            info.pop("blocked_commits")
+            (root / ".github/upstream-state.json").write_text(json.dumps(state))
+            body = render_dashboard_body(
+                WatchReport(results=(res,), timestamp="2026-12-17T00:00:00+00:00"),
+                repo_root=root, revision="abc1234", branch="main")
+            self.assertNotIn("Dispatch Guards", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
