@@ -331,7 +331,11 @@ def evaluate_semantic_gate(
             patch10_key = k
             break
 
-    # Patch 10 is watched lineage for Patch 11 review, never a Patch 51 input: report, don't block.
+    # Patch 10 is watched lineage for Patch 11 review, never a Patch 51 input.
+    # Advisories (Patch 10 lineage and dropped-file units) do not fail this gate, so
+    # pipeline generation stays possible after review; the watcher downgrades
+    # any advisory-bearing result to SEMANTIC_DRIFT instead of auto-dispatching
+    # it as SAFE_REGEN_CANDIDATE (see watch/checker.py check_susfs_authoritative).
     advisories: list[str] = []
     if target_id != "xxksu" and dropped:
         paths = sorted(set(u.location.path for u in dropped))

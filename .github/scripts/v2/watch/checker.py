@@ -532,18 +532,28 @@ class UpstreamWatcher:
             source_identity=new_commit,
             baseline_identity=old_commit,
         )
-        if not gate_res.passed:
+        # Advisories do not block Patch 51 generation itself (the pipeline gate
+        # still passes, so a reviewed manual dispatch remains possible), but
+        # they must never auto-dispatch unseen: downgrade to SEMANTIC_DRIFT so
+        # the advisory text reaches escalation/details instead of being lost
+        # in dispatch_plan. SAFE_REGEN requires zero advisories.
+        if not gate_res.passed or gate_res.advisories:
+            details = gate_res.details
+            if gate_res.advisories:
+                details += ("\nSemantic gate advisories requiring review before "
+                            "auto-dispatch:\n" + "\n".join(f"- {a}" for a in gate_res.advisories))
             return SourceResult(
                 source_id=source_id,
                 source_type="authoritative",
-                classification=gate_res.classification,
+                classification=(gate_res.classification if not gate_res.passed
+                                else WatchClassification.SEMANTIC_DRIFT),
                 old_identity=old_commit,
                 new_identity=new_commit,
                 old_content_hash=old_hash,
                 new_content_hash=new_hash,
                 affected_files=tuple(affected_files),
                 affected_semantics=gate_res.affected_semantics,
-                details=gate_res.details,
+                details=details,
                 reproduction_command=repro_cmd,
             )
 
@@ -579,8 +589,7 @@ class UpstreamWatcher:
             old_content_hash=old_hash,
             new_content_hash=new_hash,
             affected_files=tuple(affected_files),
-            details=" ".join((f"Safe upstream SuSFS update detected on {target_id}. Candidate Patch 51 generated and verified with 0 rejects, 0 fuzz.",
-                              *gate_res.advisories)),
+            details=f"Safe upstream SuSFS update detected on {target_id}. Candidate Patch 51 generated and verified with 0 rejects, 0 fuzz.",
             candidate_patch=candidate_patch_text,
             candidate_patch_name=patch_file,
             reproduction_command=repro_cmd,

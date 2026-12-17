@@ -561,6 +561,51 @@ class SuSFSWatcherRegressionTests(unittest.TestCase):
         self.assertEqual(res.classification, WatchClassification.SAFE_REGEN_CANDIDATE, res.details)
         self.assertIn("Date: Tue, 14 Nov 2023 22:13:20 +0000", res.candidate_patch)
 
+    @patch("v2.watch.checker.fetch_remote_commit", return_value="f" * 40)
+    def test_susfs_gate_advisory_downgrades_to_semantic_drift_and_skips_dispatch(self, _):
+        # Patch 10 lineage drift is a gate advisory for Patch 51 (gate passes);
+        # the watcher must not auto-dispatch it as SAFE_REGEN_CANDIDATE.
+        p50 = "kernel_patches/50_add_susfs_in_gki-android16-6.12.patch"
+        p10 = "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch"
+        accepted_50 = (REPO_ROOT / ".github/fixtures/r38" / Path(p50).name).read_text()
+        diff = ("diff --git a/kernel/lineage.c b/kernel/lineage.c\n--- a/kernel/lineage.c\n"
+                "+++ b/kernel/lineage.c\n@@ -1,1 +1,2 @@\n int a;\n+{}\n")
+        old = {p50: accepted_50, p10: diff.format("int b;")}
+        new = {p50: accepted_50, p10: diff.format("unreviewed_lineage_call();")}
+        info = {
+            "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
+            "ref": "gki-android16-6.12",
+            "commit": "a" * 40,
+            "relevant_content_hash": "sha256:old_hash",
+            "tracked_files": {p: "sha256:" + hashlib.sha256(v.encode()).hexdigest()
+                              for p, v in old.items()},
+        }
+        def fetch(url, commit, paths):
+            values = old if commit == info["commit"] else new
+            return {p: values[p] for p in paths}
+        with patch("v2.watch.checker.fetch_git_files", side_effect=fetch), \
+             patch("v2.watch.checker.fetch_git_checkout") as checkout:
+            res = self.watcher.check_susfs_authoritative("susfs_gki", "gki-android16-6.12", info)
+        self.assertEqual(res.classification, WatchClassification.SEMANTIC_DRIFT, res.details)
+        self.assertTrue(res.requires_escalation())
+        self.assertIsNone(res.candidate_patch)
+        checkout.assert_not_called()
+        self.assertIn("Patch 10 lineage drift: 1 new UNKNOWN", res.details)
+        self.assertIn("Patch 10 lineage drift: 1 new UNKNOWN", format_issue_body(res))
+        # CLI: advisory result enters escalation, never dispatch_plan.
+        from v2.watch.cli import main
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            cand_dir = Path(td) / "candidate_patches"
+            report = WatchReport(results=(res,), timestamp="2026-12-17T00:00:00Z")
+            with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report), \
+                 patch("v2.watch.cli.escalate_issue", return_value="https://example.invalid/1") as escalate:
+                ret = main(["--escalate", "--candidate-dir", str(cand_dir), "--no-dashboard"])
+            self.assertEqual(ret, 0)
+            self.assertFalse((cand_dir / "dispatch.json").exists())
+            escalate.assert_called_once()
+            self.assertIn("Patch 10 lineage drift", escalate.call_args.args[0].details)
+
     @patch("v2.watch.checker.fetch_remote_commit")
     @patch("v2.watch.checker.fetch_git_files")
     @patch("v2.watch.checker.apply_patch_to_bundle")
