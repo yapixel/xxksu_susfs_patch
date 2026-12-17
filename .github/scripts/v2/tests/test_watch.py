@@ -697,7 +697,8 @@ class SuSFSWatcherRegressionTests(unittest.TestCase):
                         patch.object(cli.UpstreamWatcher, "run_all", return_value=report), \
                         patch("v2.manifests.patch_manifest.verify_patch_manifest",
                               return_value=(True, [])):
-                    rc = cli.main(["--state-file", str(STATE_FILE),
+                    rc = cli.main(["--dry-run", "--source", "susfs_gki",
+                                   "--state-file", str(STATE_FILE),
                                    "--repo-root", str(REPO_ROOT),
                                    "--candidate-dir", td,
                                    "--no-dashboard", "--json"])
@@ -841,7 +842,7 @@ class XxksuDependencyRewriteTests(unittest.TestCase):
             mock_report = WatchReport(results=(mock_res,), timestamp="2026-10-14T00:00:00Z")
             with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=mock_report), \
                  patch("v2.watch.cli.escalate_issue", return_value=None):
-                ret = main(["--escalate", "--candidate-dir", str(cand_dir), "--no-dashboard"])
+                ret = main(["--dry-run", "--source", "susfs_gki", "--escalate", "--candidate-dir", str(cand_dir), "--no-dashboard"])
             self.assertEqual(ret, 1)
 
 
@@ -990,7 +991,8 @@ class DispatchGuardTests(unittest.TestCase):
                                          "dispatch_ledger": two}))
             cand = Path(td) / "candidate_patches"
             with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report):
-                self.assertEqual(main(["--state-file", str(state), "--candidate-dir",
+                self.assertEqual(main(["--dry-run", "--source", "backslashxx_kernelsu",
+                                       "--state-file", str(state), "--candidate-dir",
                                        str(cand), "--no-dashboard"]), 0)
             self.assertFalse((cand / "dispatch.json").exists())
 
