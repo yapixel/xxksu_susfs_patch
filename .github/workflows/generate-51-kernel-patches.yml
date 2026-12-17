@@ -357,6 +357,43 @@ jobs:
             --write-back \
             "${ARGS[@]}"
 
+      # Same bundle-archive pattern as generate-11-ksu-patch.yml, for the
+      # SuSFS source commits accepted by this delivery (read back from the
+      # post-delivery state so overrides/no-ops archive the accepted SHA).
+      # Tag/asset naming matches clean_room.fetch_archived_bundle
+      # (git-<sha> release, <sha>.bundle asset). NOTE: not yet exercised on
+      # GitHub Actions; first production run after merge is the real test.
+      - name: Archive SuSFS Source Commits as Git Bundles (force-push fallback for fetch_git)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > "$RUNNER_TEMP/susfs-accepted.txt"
+          import json
+          sources = json.load(open(".github/upstream-state.json"))["sources"]["authoritative"]
+          for source_id in ("susfs_sultan", "susfs_gki"):
+              print(source_id, sources[source_id]["commit"])
+          PY
+          while read -r SOURCE_ID SUSFS_COMMIT; do
+            TAG="git-${SUSFS_COMMIT}"
+            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Already archived: $TAG ($SOURCE_ID)"
+              continue
+            fi
+            rm -rf susfs_archive
+            git init -q susfs_archive
+            git -C susfs_archive remote add origin "$SUSFS_REPO_URL"
+            git -C susfs_archive fetch -q --depth=1 origin "$SUSFS_COMMIT"
+            git -C susfs_archive fetch -q --unshallow origin "$SUSFS_COMMIT"
+            git -C susfs_archive update-ref refs/heads/archived "$SUSFS_COMMIT"
+            git -C susfs_archive bundle create "$RUNNER_TEMP/${SUSFS_COMMIT}.bundle" refs/heads/archived
+            git bundle verify "$RUNNER_TEMP/${SUSFS_COMMIT}.bundle"
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "${{ github.sha }}" \
+              --title "SuSFS archived commit ${SUSFS_COMMIT} (${SOURCE_ID})" \
+              --notes "Git bundle of ${SUSFS_REPO_URL}@${SUSFS_COMMIT} (${SOURCE_ID}), fallback for fetch_git if upstream force-push orphans it." \
+              "$RUNNER_TEMP/${SUSFS_COMMIT}.bundle"
+          done < "$RUNNER_TEMP/susfs-accepted.txt"
+
       - name: Generate Statistics Report
         run: |
           echo "### 📄 Sultan 6.1 51 Patch Diffstat" >> $GITHUB_STEP_SUMMARY

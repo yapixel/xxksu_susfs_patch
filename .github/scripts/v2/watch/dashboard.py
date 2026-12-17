@@ -8,7 +8,7 @@ open escalations, and up to 10 recent state transition events).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 import json
 import logging
@@ -122,7 +122,7 @@ def calculate_overall_status(
         esc for esc in open_escalations
         if esc.get("source_id") in authoritative_sources
     ]
-    if authoritative_failures or open_auth_escalations:
+    if authoritative_failures or open_auth_escalations or report.accepted_warnings:
         return OverallStatus.ACTION_REQUIRED
 
     # 2. Authoritative SAFE_REGEN_CANDIDATE
@@ -550,13 +550,19 @@ def render_dashboard_body(
         "",
         f"**Overall Status:** {overall_status.value}",
         "",
-        f"- **Last Evaluated:** `{report.timestamp}`",
+        f"- **last_watch_at:** `{report.timestamp}`",
         f"- **Watcher Revision:** `{revision}` (`{branch}`)",
         f"- **Actions Run:** {actions_str}",
         "",
+    ]
+    if report.accepted_warnings:
+        lines.extend(["## ⚠️ Accepted Commit Reachability", ""])
+        lines.extend(f"- {warning}" for warning in report.accepted_warnings)
+        lines.append("")
+    lines.extend([
         "## Upstream Sources",
         "",
-    ]
+    ])
     state_file = root / ".github" / "upstream-state.json"
     state_data = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {}
     sources = state_data.get("sources", {}) if isinstance(state_data, dict) else {}
@@ -853,6 +859,35 @@ def sync_dashboard_issue(
         return (issue_url, False)
 
 
+def parse_last_watch_at(body: str) -> Optional[datetime]:
+    """Extract the dashboard heartbeat timestamp, or None if absent/unparseable.
+
+    Accepts the current `last_watch_at` line and the legacy `Last Evaluated`
+    line so the heartbeat check works against a dashboard rendered before
+    the rename. Naive timestamps are assumed UTC (watcher timestamps are UTC).
+    """
+    match = re.search(r"(?:last_watch_at|Last Evaluated):\*\*\s*`([^`]+)`", body or "")
+    if not match:
+        return None
+    text = match.group(1).strip()
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def is_heartbeat_stale(body: str, now: Optional[datetime] = None, max_age_hours: float = 36) -> bool:
+    """True if the dashboard heartbeat is missing/unparseable or older than max_age_hours."""
+    last = parse_last_watch_at(body)
+    if last is None:
+        return True
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    return current - last > timedelta(hours=max_age_hours)
+
+
 __all__ = [
     "DASHBOARD_TITLE",
     "DASHBOARD_LABEL",
@@ -871,4 +906,6 @@ __all__ = [
     "render_dashboard_body",
     "trim_body_if_needed",
     "sync_dashboard_issue",
+    "parse_last_watch_at",
+    "is_heartbeat_stale",
 ]

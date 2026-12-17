@@ -67,10 +67,15 @@ jobs:
             ARGS+=( "--source" "${{ github.event.inputs.source_filter }}" )
           fi
 
+          # Non-green on SEMANTIC/ANCHOR/REFERENCE/SOURCE_IDENTITY drift or an
+          # unreachable accepted commit; dispatch.json is written before the
+          # exit code is decided, and the dispatch step below is decoupled
+          # from this step's success so safe candidates still dispatch.
+          ARGS+=( "--fail-on-drift" )
           PYTHONPATH=.github/scripts python3 -m v2.watch.cli "${ARGS[@]}"
 
       - name: Auto-Dispatch Production Pipelines for Safe Candidates
-        if: success() && (github.event.inputs.dry_run || 'false') != 'true'
+        if: always() && (github.event.inputs.dry_run || 'false') != 'true' && hashFiles('candidate_patches/dispatch.json') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PYTHONPATH: .github/scripts

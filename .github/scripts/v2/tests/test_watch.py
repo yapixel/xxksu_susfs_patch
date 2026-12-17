@@ -64,13 +64,13 @@ class WatchModelTests(unittest.TestCase):
             failing = [
                 WatchClassification.SEMANTIC_DRIFT,
                 WatchClassification.ANCHOR_DRIFT,
+                WatchClassification.REFERENCE_DRIFT,
                 WatchClassification.SOURCE_IDENTITY_ERROR,
             ]
             non_failing = [
                 WatchClassification.NO_CHANGE,
                 WatchClassification.IRRELEVANT_CHANGE,
                 WatchClassification.SAFE_REGEN_CANDIDATE,
-                WatchClassification.REFERENCE_DRIFT,
             ]
 
             for c in failing:
@@ -273,8 +273,8 @@ class WatchClassificationTests(unittest.TestCase):
         res = self.watcher.check_reference_source("midori_kernelsu_xx_patch", info, fetch_remote=True)
         self.assertEqual(res.classification, WatchClassification.REFERENCE_DRIFT)
         self.assertEqual(res.source_type, "reference")
-        # Reference drift must NOT trigger escalation or candidate patch
-        self.assertFalse(res.requires_escalation())
+        # Reference drift escalates (notification) but yields no candidate patch
+        self.assertTrue(res.requires_escalation())
         self.assertIsNone(res.candidate_patch)
 
     @patch("v2.watch.checker.fetch_url_content")
@@ -372,7 +372,7 @@ class WatchClassificationTests(unittest.TestCase):
         res = self.watcher.check_reference_source("midori_kernelsu_xx_patch", info, fetch_remote=True)
         self.assertEqual(res.classification, WatchClassification.REFERENCE_DRIFT)
         self.assertEqual(res.source_type, "reference")
-        self.assertFalse(res.requires_escalation())
+        self.assertTrue(res.requires_escalation())
         self.assertIn("Reference patch content changed", res.details)
 
     @patch("v2.watch.checker.fetch_remote_commit")
@@ -600,7 +600,7 @@ class SuSFSWatcherRegressionTests(unittest.TestCase):
             report = WatchReport(results=(res,), timestamp="2026-12-17T00:00:00Z")
             with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report), \
                  patch("v2.watch.cli.escalate_issue", return_value="https://example.invalid/1") as escalate:
-                ret = main(["--escalate", "--candidate-dir", str(cand_dir), "--no-dashboard"])
+                ret = main(["--dry-run", "--source", "susfs_gki", "--escalate", "--candidate-dir", str(cand_dir), "--no-dashboard"])
             self.assertEqual(ret, 0)
             self.assertFalse((cand_dir / "dispatch.json").exists())
             escalate.assert_called_once()
@@ -791,7 +791,7 @@ class XxksuDependencyRewriteTests(unittest.TestCase):
             )
             mock_report = WatchReport(results=(mock_res,), timestamp="2026-10-14T00:00:00Z")
             with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=mock_report):
-                ret = main(["--candidate-dir", str(cand_dir), "--no-dashboard"])
+                ret = main(["--dry-run", "--source", "backslashxx_kernelsu", "--candidate-dir", str(cand_dir), "--no-dashboard"])
                 self.assertEqual(ret, 0)
                 dispatch_file = cand_dir / "dispatch.json"
                 self.assertTrue(dispatch_file.exists())
@@ -884,9 +884,6 @@ class DispatchCandidateShaTests(unittest.TestCase):
                          hashlib.sha256(text.encode("utf-8")).hexdigest())
         self.assertIsNone(plan["expected_sultan_candidate_sha256"])
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class DispatchGuardTests(unittest.TestCase):
@@ -1038,6 +1035,155 @@ class DispatchGuardTests(unittest.TestCase):
                 WatchReport(results=(res,), timestamp="2026-12-17T00:00:00+00:00"),
                 repo_root=root, revision="abc1234", branch="main")
             self.assertNotIn("Dispatch Guards", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class WatchObservabilityTests(unittest.TestCase):
+    """P4: REFERENCE_DRIFT escalation, exit codes, run_all assertion, accepted probe."""
+
+    @staticmethod
+    def _result(source_id, classification, source_type="authoritative"):
+        return SourceResult(
+            source_id=source_id, source_type=source_type, classification=classification,
+            old_identity="1" * 40, new_identity="2" * 40,
+            old_content_hash="sha256:0000", new_content_hash="sha256:1111",
+            details="drift",
+        )
+
+    def test_validate_authoritative_results(self):
+        from v2.watch.cli import validate_authoritative_results
+        full = WatchReport(results=tuple(
+            self._result(sid, WatchClassification.NO_CHANGE)
+            for sid in ("backslashxx_kernelsu", "susfs_sultan", "susfs_gki")),
+            timestamp="2026-10-14T00:00:00Z")
+        validate_authoritative_results(full)
+        validate_authoritative_results(
+            WatchReport(results=full.results[:1], timestamp=full.timestamp),
+            source_filter="backslashxx_kernelsu")
+        # Missing authoritative source in a full run is an anomaly, not health.
+        with self.assertRaises(RuntimeError):
+            validate_authoritative_results(
+                WatchReport(results=full.results[:2], timestamp=full.timestamp))
+        with self.assertRaises(RuntimeError):
+            validate_authoritative_results(full, source_filter="susfs_gki")
+        with self.assertRaises(RuntimeError):
+            validate_authoritative_results(
+                WatchReport(results=(), timestamp=full.timestamp), source_filter="nope")
+        # Reference filter: no authoritative result, exactly that reference.
+        validate_authoritative_results(
+            WatchReport(results=(self._result("ref", WatchClassification.NO_CHANGE, "reference"),),
+                        timestamp=full.timestamp),
+            source_filter="ref")
+
+    def test_cli_fail_on_drift_exit_codes(self):
+        from v2.watch.cli import main
+        import tempfile
+        for classification in (WatchClassification.SEMANTIC_DRIFT,
+                               WatchClassification.ANCHOR_DRIFT,
+                               WatchClassification.REFERENCE_DRIFT,
+                               WatchClassification.SOURCE_IDENTITY_ERROR):
+            with self.subTest(classification=classification), tempfile.TemporaryDirectory() as td:
+                report = WatchReport(
+                    results=(self._result("susfs_gki", classification),),
+                    timestamp="2026-10-14T00:00:00Z")
+                with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report):
+                    ret = main(["--dry-run", "--source", "susfs_gki", "--fail-on-drift",
+                                "--candidate-dir", td, "--no-dashboard"])
+                self.assertEqual(ret, 1)
+                # Without --fail-on-drift (production dashboard-sync call) drift stays green.
+                with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report):
+                    ret = main(["--dry-run", "--source", "susfs_gki",
+                                "--candidate-dir", td, "--no-dashboard"])
+                self.assertEqual(ret, 0)
+        with tempfile.TemporaryDirectory() as td:
+            report = WatchReport(
+                results=(self._result("susfs_gki", WatchClassification.NO_CHANGE),),
+                timestamp="2026-10-14T00:00:00Z")
+            with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report):
+                ret = main(["--dry-run", "--source", "susfs_gki", "--fail-on-drift",
+                            "--candidate-dir", td, "--no-dashboard"])
+            self.assertEqual(ret, 0)
+
+    def test_cli_dispatch_written_despite_reference_drift_failure(self):
+        # Safe candidate + REFERENCE_DRIFT: exit non-zero, dispatch.json still
+        # written so the always() dispatch step can proceed.
+        from v2.watch.cli import main
+        import tempfile
+        safe = SourceResult(
+            source_id="backslashxx_kernelsu", source_type="authoritative",
+            classification=WatchClassification.SAFE_REGEN_CANDIDATE,
+            old_identity="1" * 40, new_identity="2" * 40,
+            old_content_hash="sha256:0000", new_content_hash="sha256:1111",
+            candidate_patch="diff --git a/a b/a\n",
+            candidate_patch_name="11_enable_susfs_for_ksu.patch")
+        report = WatchReport(results=(
+            safe,
+            self._result("susfs_sultan", WatchClassification.NO_CHANGE),
+            self._result("susfs_gki", WatchClassification.NO_CHANGE),
+            self._result("ref", WatchClassification.REFERENCE_DRIFT, "reference"),
+        ), timestamp="2026-10-14T00:00:00Z")
+        with tempfile.TemporaryDirectory() as td:
+            cand_dir = Path(td) / "candidate_patches"
+            with patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report):
+                ret = main(["--dry-run", "--fail-on-drift",
+                            "--candidate-dir", str(cand_dir), "--no-dashboard"])
+            self.assertEqual(ret, 1)
+            data = json.loads((cand_dir / "dispatch.json").read_text(encoding="utf-8"))
+            self.assertTrue(data["dispatch_11"])
+
+    def test_probe_accepted_commit_reachable_mocked(self):
+        from v2.watch.cli import probe_accepted_commit_reachable
+        sha = "a" * 40
+        with patch("v2.watch.cli.subprocess.run",
+                   return_value=MagicMock(returncode=0)) as run:
+            self.assertTrue(probe_accepted_commit_reachable("https://example.invalid/r.git", sha))
+            fetch_args = run.call_args_list[-1].args[0]
+            self.assertIn("fetch", fetch_args)
+            self.assertIn(sha, fetch_args)
+        with patch("v2.watch.cli.subprocess.run",
+                   return_value=MagicMock(returncode=128)):
+            self.assertFalse(probe_accepted_commit_reachable("https://example.invalid/r.git", sha))
+        # Malformed identity never reaches the network.
+        with patch("v2.watch.cli.subprocess.run") as run:
+            self.assertFalse(probe_accepted_commit_reachable("", "not-a-sha"))
+            run.assert_not_called()
+
+    def test_probe_accepted_reachability_warnings(self):
+        from v2.watch.cli import probe_accepted_reachability
+        state = {"sources": {"authoritative": {
+            sid: {"repository": f"https://example.invalid/{sid}.git", "commit": "b" * 40}
+            for sid in ("backslashxx_kernelsu", "susfs_sultan", "susfs_gki")}}}
+        warnings = probe_accepted_reachability(
+            state, probe=lambda repo, commit: "susfs_gki" not in repo)
+        self.assertEqual([sid for sid, _ in warnings], ["susfs_gki"])
+        self.assertIn("not reachable", warnings[0][1])
+        # Filtered probe only checks the filtered source.
+        self.assertEqual(probe_accepted_reachability(
+            state, source_filter="susfs_sultan", probe=lambda repo, commit: True), ())
+
+    def test_cli_unreachable_accepted_escalates_and_fails(self):
+        from v2.watch.cli import main
+        import tempfile
+        report = WatchReport(
+            results=(self._result("susfs_gki", WatchClassification.NO_CHANGE),),
+            timestamp="2026-10-14T00:00:00Z")
+        warning = ("susfs_gki", "susfs_gki: accepted commit x is not reachable")
+        with tempfile.TemporaryDirectory() as td, \
+             patch("v2.watch.checker.UpstreamWatcher.run_all", return_value=report), \
+             patch("v2.watch.cli.probe_accepted_reachability", return_value=(warning,)), \
+             patch("v2.watch.cli.escalate_issue",
+                   return_value="https://example.invalid/issues/1") as escalate, \
+             patch("v2.watch.cli.close_resolved_issues", return_value=[]):
+            ret = main(["--source", "susfs_gki", "--escalate", "--fail-on-drift",
+                        "--candidate-dir", td, "--no-dashboard"])
+        self.assertEqual(ret, 1)
+        escalate.assert_called_once()
+        synthetic = escalate.call_args.args[0]
+        self.assertEqual(synthetic.source_id, "susfs_gki")
+        self.assertEqual(synthetic.classification, WatchClassification.SOURCE_IDENTITY_ERROR)
 
 
 if __name__ == "__main__":
