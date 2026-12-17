@@ -159,8 +159,9 @@ def result_idempotency_key(result) -> str:
 def apply_circuit_breaker(results, ledger):
     """SAFE candidate whose dispatch identity already failed >=2x becomes a
     SEMANTIC_DRIFT escalation instead of being auto-dispatched again.
-    Clearing (D5 default, pending Ito): manual production dispatch, or
-    removing/annotating the ledger failures in upstream-state.json."""
+    Clearing (D5): manual production dispatch without a key (or with the
+    explicit clear input) appends a source-scoped cleared entry via
+    v2.watch.ledger; a recorded success for the key also resets the count."""
     guarded = []
     for r in results:
         if r.classification == WatchClassification.SAFE_REGEN_CANDIDATE:
@@ -228,8 +229,8 @@ def build_dispatch_plan(report, ledger=()) -> dict:
             "old_commit": r.old_identity, "new_commit": r.new_identity,
             "candidate_sha256": sha, "idempotency_key": key,
         })
-        # Proposed record for the future ledger write-back; watcher is
-        # read-only and does not persist this itself (see checker notes).
+        # Proposed dispatch record; watcher is read-only and does not persist
+        # this itself -- production appends the outcome via v2.watch.ledger.
         plan["ledger_entries"].append({
             "idempotency_key": key, "source_id": r.source_id,
             "old_commit": r.old_identity, "new_commit": r.new_identity,

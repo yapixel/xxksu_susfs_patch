@@ -575,10 +575,13 @@ def render_dashboard_body(
     ledger = state_data.get("dispatch_ledger") if isinstance(state_data, dict) else None
     failures: dict[str, int] = {}
     if isinstance(ledger, (list, tuple)):
-        for entry in ledger:
-            if isinstance(entry, Mapping) and entry.get("result") == "failure" and entry.get("idempotency_key"):
-                key = str(entry["idempotency_key"])
-                failures[key] = failures.get(key, 0) + 1
+        # Same counting as the circuit breaker: success/cleared resets.
+        from .checker import dispatch_failure_count
+        keys = {str(entry["idempotency_key"]) for entry in ledger
+                if isinstance(entry, Mapping) and entry.get("result") == "failure"
+                and entry.get("idempotency_key")}
+        failures = {key: dispatch_failure_count(ledger, key) for key in keys}
+        failures = {key: count for key, count in failures.items() if count > 0}
     if failures:
         lines.extend(["## Dispatch Guards", ""])
         for key, count in sorted(failures.items())[:10]:

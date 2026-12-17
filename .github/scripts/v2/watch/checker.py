@@ -63,11 +63,12 @@ def compute_composite_hash(file_hashes: Mapping[str, str]) -> str:
 # Optional state fields, backward compatible (absent == empty):
 #   sources.authoritative.<id>.blocked_commits: [commit, ...]  (manual veto)
 #   dispatch_ledger: [{idempotency_key, source_id, old_commit, new_commit,
-#                      dispatched_at, result}]  result in dispatched|success|failure
+#                      result, run_id, workflow, recorded_at}]
+#                      result in success|failure|cleared (legacy: dispatched)
 # The watcher is read-only (contents: read), so it only *reads* the ledger;
-# recording production outcomes back into state is a separate write-back step
-# (pending D5). Until then the ledger is maintained manually / by that step,
-# and duplicate suppression in upstream-watch.yml is the live guard.
+# production workflows append outcomes via v2.watch.ledger in a dedicated
+# post-production job. A manual dispatch without a key (or with the explicit
+# clear input) appends a source-scoped "cleared" entry (D5).
 
 DISPATCH_FAILURE_LIMIT = 2
 DUPLICATE_WINDOW_HOURS = 48
@@ -105,8 +106,26 @@ def dispatch_ledger(state: Mapping[str, Any]) -> Tuple[Mapping[str, Any], ...]:
 
 
 def dispatch_failure_count(ledger: Sequence[Mapping[str, Any]], key: str) -> int:
-    return sum(1 for e in ledger
-               if e.get("idempotency_key") == key and e.get("result") == "failure")
+    """Failures for ``key`` since its last success or circuit clear.
+
+    Ledger order is append order. A success for the same key, a ``cleared``
+    entry for the same key, or a source-scoped ``cleared`` entry (empty key,
+    manual dispatch per D5) for a source this key has failed under resets
+    the count; older failures remain as audit history only."""
+    count = 0
+    sources = set()
+    for entry in ledger:
+        result = entry.get("result")
+        if entry.get("idempotency_key") == key and key:
+            if entry.get("source_id"):
+                sources.add(entry["source_id"])
+            if result == "failure":
+                count += 1
+            elif result in ("success", "cleared"):
+                count = 0
+        elif result == "cleared" and entry.get("source_id") in sources:
+            count = 0
+    return count
 
 
 def circuit_open(ledger: Sequence[Mapping[str, Any]], key: str,
@@ -132,8 +151,8 @@ def duplicate_dispatch_suppressed(runs: Sequence[Mapping[str, Any]], key: str,
 
     ``runs`` is ``gh run list --json createdAt,status,conclusion,displayTitle``
     output. The key must appear in a run's displayTitle (production workflows
-    do not echo it yet, so this stays dormant rather than guessing by time
-    alone). Cancelled/skipped runs never suppress a retry.
+    echo it via run-name from the idempotency_key input). Cancelled/skipped
+    runs never suppress a retry.
     """
     if not key:
         return False

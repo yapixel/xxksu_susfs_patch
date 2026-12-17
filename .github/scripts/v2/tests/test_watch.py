@@ -1190,3 +1190,176 @@ class WatchObservabilityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LedgerWritebackTests(unittest.TestCase):
+    """Module B: production-side ledger write-back, key echo, D5 clear."""
+
+    KEY = "ab" * 32
+    OLD, NEW = "1" * 40, "2" * 40
+
+    def _state(self, ledger=()):
+        return {"dispatch_ledger": list(ledger),
+                "sources": {"authoritative": {
+                    "backslashxx_kernelsu": {"commit": self.OLD},
+                    "susfs_sultan": {"commit": self.OLD},
+                    "susfs_gki": {"commit": self.OLD}}}}
+
+    def _failures(self, n=2, source="backslashxx_kernelsu", key=None):
+        return [{"idempotency_key": key or self.KEY, "source_id": source,
+                 "old_commit": self.OLD, "new_commit": self.NEW,
+                 "result": "failure", "run_id": str(i)} for i in range(n)]
+
+    def test_outcome_entry_records_key_source_commits_run(self):
+        from v2.watch.ledger import append_entries, plan_ledger_entries
+        entries = plan_ledger_entries(
+            self._state(), [{"source_id": "backslashxx_kernelsu",
+                             "idempotency_key": self.KEY,
+                             "old_commit": self.OLD, "new_commit": self.NEW}],
+            "success", run_id="42", workflow="gen11",
+            recorded_at="2026-12-17T00:00:00Z")
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertEqual((e["idempotency_key"], e["source_id"], e["result"],
+                          e["old_commit"], e["new_commit"], e["run_id"]),
+                         (self.KEY, "backslashxx_kernelsu", "success",
+                          self.OLD, self.NEW, "42"))
+        state, changed = append_entries(self._state(), entries)
+        self.assertTrue(changed)
+        self.assertEqual(state["dispatch_ledger"], entries)
+        # Retry of same ledger job dedupes; other state fields untouched.
+        state2, changed2 = append_entries(state, entries)
+        self.assertFalse(changed2)
+        self.assertEqual(state2["sources"], self._state()["sources"])
+
+    def test_failure_entries_open_circuit_and_success_resets(self):
+        from v2.watch.checker import circuit_open, dispatch_failure_count
+        from v2.watch.ledger import append_entries, plan_ledger_entries
+        state = self._state()
+        record = [{"source_id": "backslashxx_kernelsu",
+                   "idempotency_key": self.KEY,
+                   "old_commit": self.OLD, "new_commit": self.NEW}]
+        for run in ("1", "2"):
+            entries = plan_ledger_entries(state, record, "failure", run_id=run)
+            state, _ = append_entries(state, entries)
+        self.assertEqual(dispatch_failure_count(state["dispatch_ledger"], self.KEY), 2)
+        self.assertTrue(circuit_open(state["dispatch_ledger"], self.KEY))
+        entries = plan_ledger_entries(state, record, "success", run_id="3")
+        state, _ = append_entries(state, entries)
+        self.assertEqual(dispatch_failure_count(state["dispatch_ledger"], self.KEY), 0)
+        self.assertFalse(circuit_open(state["dispatch_ledger"], self.KEY))
+
+    def test_manual_no_key_dispatch_clears_only_in_scope_source(self):
+        from v2.watch.checker import circuit_open
+        from v2.watch.ledger import append_entries, plan_ledger_entries
+        ledger = self._failures() + self._failures(source="susfs_gki", key="cd" * 32)
+        state = self._state(ledger)
+        # Watcher Patch 51 dispatch for Sultan only: GKI neither recorded nor cleared.
+        entries = plan_ledger_entries(state, [
+            {"source_id": "susfs_sultan", "idempotency_key": self.KEY,
+             "old_commit": self.OLD, "new_commit": self.NEW},
+            {"source_id": "susfs_gki", "idempotency_key": "",
+             "old_commit": self.OLD, "new_commit": ""}], "failure", run_id="9")
+        self.assertEqual([(e["source_id"], e["result"]) for e in entries],
+                         [("susfs_sultan", "failure")])
+        # Manual keyless/override-less dispatch clears both covered sources.
+        entries = plan_ledger_entries(state, [
+            {"source_id": "susfs_sultan", "idempotency_key": "",
+             "old_commit": self.OLD, "new_commit": ""},
+            {"source_id": "susfs_gki", "idempotency_key": "",
+             "old_commit": self.OLD, "new_commit": ""}], "success", run_id="10")
+        self.assertEqual([(e["source_id"], e["result"]) for e in entries],
+                         [("susfs_gki", "cleared")])  # sultan has no failures
+        state, changed = append_entries(state, entries)
+        self.assertTrue(changed)
+        self.assertFalse(circuit_open(state["dispatch_ledger"], "cd" * 32))
+        # Manual gen11 dispatch (no key, explicit commit) clears xxKSU.
+        entries = plan_ledger_entries(self._state(self._failures()), [
+            {"source_id": "backslashxx_kernelsu", "idempotency_key": "",
+             "old_commit": self.OLD, "new_commit": self.NEW}], "failure", run_id="11")
+        self.assertEqual([e["result"] for e in entries], ["cleared"])
+        # Explicit clear with a key: outcome first, then cleared.
+        entries = plan_ledger_entries(self._state(self._failures()), [
+            {"source_id": "backslashxx_kernelsu", "idempotency_key": self.KEY,
+             "old_commit": self.OLD, "new_commit": self.NEW}],
+            "failure", clear_requested=True, run_id="12")
+        self.assertEqual([e["result"] for e in entries], ["failure", "cleared"])
+
+    def test_manual_noop_without_failures_writes_nothing(self):
+        from v2.watch.ledger import append_entries, plan_ledger_entries
+        entries = plan_ledger_entries(self._state(), [
+            {"source_id": "backslashxx_kernelsu", "idempotency_key": "",
+             "old_commit": self.OLD, "new_commit": ""}], "success", run_id="1")
+        self.assertEqual(entries, [])
+        _, changed = append_entries(self._state(), entries)
+        self.assertFalse(changed)
+
+    def test_ledger_prunes_and_validates(self):
+        from v2.watch.ledger import MAX_LEDGER_ENTRIES, append_entries, plan_ledger_entries
+        state = self._state(self._failures(MAX_LEDGER_ENTRIES + 5))
+        entries = plan_ledger_entries(state, [
+            {"source_id": "backslashxx_kernelsu", "idempotency_key": self.KEY,
+             "old_commit": self.OLD, "new_commit": self.NEW}], "success", run_id="x")
+        state, _ = append_entries(state, entries)
+        self.assertEqual(len(state["dispatch_ledger"]), MAX_LEDGER_ENTRIES)
+        self.assertEqual(state["dispatch_ledger"][-1]["result"], "success")
+        for bad in ({"source_id": "nope", "idempotency_key": self.KEY},
+                    {"source_id": "susfs_gki", "idempotency_key": "zz"},
+                    {"source_id": "susfs_gki", "idempotency_key": self.KEY,
+                     "new_commit": "master"}):
+            with self.assertRaises(ValueError):
+                plan_ledger_entries(self._state(), [bad], "success")
+
+    def test_ledger_cli_writes_state_file_only(self):
+        import tempfile
+        from v2.watch.ledger import main as ledger_main
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / ".github").mkdir()
+            state_path = root / ".github/upstream-state.json"
+            state_path.write_text(json.dumps(self._state(), indent=2, sort_keys=True) + "\n")
+            rc = ledger_main(["--repo-root", str(root), "--result", "failure",
+                              "--record", f"backslashxx_kernelsu:{self.KEY}:{self.NEW}",
+                              "--run-id", "7", "--workflow", "gen11"])
+            self.assertEqual(rc, 0)
+            data = json.loads(state_path.read_text())
+            self.assertEqual(len(data["dispatch_ledger"]), 1)
+            entry = data["dispatch_ledger"][0]
+            self.assertEqual((entry["old_commit"], entry["new_commit"], entry["result"]),
+                             (self.OLD, self.NEW, "failure"))
+            self.assertEqual(data["sources"], self._state()["sources"])
+            # Keyless manual run with uncleared failure appends cleared.
+            rc = ledger_main(["--repo-root", str(root), "--result", "success",
+                              "--record", "backslashxx_kernelsu::",
+                              "--run-id", "8", "--workflow", "gen11"])
+            self.assertEqual(rc, 0)
+            data = json.loads(state_path.read_text())
+            self.assertEqual([e["result"] for e in data["dispatch_ledger"]],
+                             ["failure", "cleared"])
+
+    def test_workflows_echo_key_and_wire_ledger(self):
+        import datetime
+        from v2.watch.checker import duplicate_dispatch_suppressed
+        gen11 = (REPO_ROOT / ".github/workflows/generate-11-ksu-patch.yml").read_text()
+        gen51 = (REPO_ROOT / ".github/workflows/generate-51-kernel-patches.yml").read_text()
+        watch = (REPO_ROOT / ".github/workflows/upstream-watch.yml").read_text()
+        # run-name carries the key(s) into displayTitle, which is exactly
+        # what duplicate_dispatch_suppressed parses.
+        self.assertIn("run-name:", gen11)
+        self.assertIn("${{ inputs.idempotency_key }}", gen11)
+        self.assertIn("${{ inputs.sultan_idempotency_key }}", gen51)
+        self.assertIn("${{ inputs.gki_idempotency_key }}", gen51)
+        title = f"11 Patch xxKSU {self.KEY}"
+        now = datetime.datetime(2026, 12, 17, tzinfo=datetime.timezone.utc)
+        runs = [{"createdAt": "2026-12-16T12:00:00Z", "status": "completed",
+                 "conclusion": "failure", "displayTitle": title}]
+        self.assertTrue(duplicate_dispatch_suppressed(runs, self.KEY, now=now))
+        # Watcher透传 keys; production ledger jobs run on success or failure.
+        self.assertIn("idempotency_key={key}", watch)
+        self.assertIn("sultan_idempotency_key", watch)
+        self.assertIn("gki_idempotency_key", watch)
+        for text in (gen11, gen51):
+            self.assertIn("record_dispatch_ledger:", text)
+            self.assertIn("v2.watch.ledger", text)
+            self.assertIn("clear_circuit_breaker", text)
+            self.assertNotIn("ref: main", text)

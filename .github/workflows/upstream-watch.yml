@@ -88,10 +88,12 @@ jobs:
           from v2.watch.checker import duplicate_dispatch_suppressed
 
           def suppressed(workflow, keys):
-              """48h duplicate guard. Production runs do not echo the
-              idempotency key yet, so this cannot false-suppress; it starts
-              suppressing once run titles carry the key. gh failure is
-              fail-open (previous behaviour) with a visible warning."""
+              """48h duplicate guard: production run-names echo the
+              idempotency key(s), so a same-key run inside 48h suppresses
+              re-dispatch. For Patch 51 both sources must be duplicates --
+              one new source still dispatches (the duplicate source is an
+              idempotent no-op in production). gh failure is fail-open
+              (previous behaviour) with a visible warning."""
               if not keys:
                   return False
               try:
@@ -103,7 +105,7 @@ jobs:
               except Exception as exc:
                   print(f"WARNING: duplicate check for {workflow} failed ({exc}); dispatching as before.")
                   return False
-              return any(duplicate_dispatch_suppressed(runs, k) for k in keys)
+              return all(duplicate_dispatch_suppressed(runs, k) for k in keys)
 
           def keys_for(data, workflow):
               return [d["idempotency_key"] for d in data.get("dispatches", [])
@@ -124,6 +126,9 @@ jobs:
               inputs = ["-f", f"ksu_commit={commit}"]
               if data.get("expected_candidate_sha256"):
                   inputs += ["-f", f"expected_candidate_sha256={data['expected_candidate_sha256']}"]
+              key = (data.get("idempotency_keys") or {}).get("backslashxx_kernelsu")
+              if key:
+                  inputs += ["-f", f"idempotency_key={key}"]
               subprocess.run(
                   ["gh", "workflow", "run", "generate-11-ksu-patch.yml", *inputs],
                   check=True,
@@ -137,6 +142,11 @@ jobs:
                                       "expected_sultan_candidate_sha256",
                                       "expected_gki_candidate_sha256")
                         if data.get(key) for x in ("-f", f"{key}={data[key]}")]
+              for source_id, field in (("susfs_sultan", "sultan_idempotency_key"),
+                                       ("susfs_gki", "gki_idempotency_key")):
+                  key = (data.get("idempotency_keys") or {}).get(source_id)
+                  if key:
+                      inputs += ["-f", f"{field}={key}"]
               subprocess.run(
                   ["gh", "workflow", "run", "generate-51-kernel-patches.yml", *inputs],
                   check=True,

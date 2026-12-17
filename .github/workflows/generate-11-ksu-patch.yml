@@ -1,4 +1,6 @@
 name: "11 Patch: Authoritative Pipeline for KernelSU (xxKSU)"
+# Key echo: watcher duplicate suppression parses displayTitle for the key.
+run-name: "11 Patch xxKSU ${{ inputs.idempotency_key }}"
 
 on:
   workflow_dispatch:
@@ -11,6 +13,15 @@ on:
         description: "Watcher precheck candidate SHA-256 (empty: skip; mismatch is warning-only)"
         required: false
         default: ""
+      idempotency_key:
+        description: "Watcher dispatch idempotency key (empty: manual dispatch, clears circuit breaker)"
+        required: false
+        default: ""
+      clear_circuit_breaker:
+        description: "Clear dispatch circuit breaker for xxKSU (D5 manual clear)"
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - main
@@ -184,3 +195,40 @@ jobs:
         run: |
           PYTHONPATH=.github/scripts python3 -m v2.watch.escalation "${{ github.workflow }}" \
             "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" "${{ github.repository }}"
+
+  record_dispatch_ledger:
+    name: "Record Dispatch Ledger Outcome"
+    needs: [pipeline_11_patch]
+    # Separate job: a failed production run stays red regardless of this
+    # job; ledger write-back touches only upstream-state.json on main and
+    # is a no-op when there is nothing to record (manual FULL_STATE_NOOP).
+    if: always() && github.event_name == 'workflow_dispatch' && (needs.pipeline_11_patch.result == 'success' || needs.pipeline_11_patch.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Append dispatch_ledger entry and push
+        env:
+          RESULT: ${{ needs.pipeline_11_patch.result }}
+          IDEMPOTENCY_KEY: ${{ github.event.inputs.idempotency_key || '' }}
+          KSU_COMMIT_INPUT: ${{ github.event.inputs.ksu_commit || '' }}
+          CLEAR_CIRCUIT: ${{ github.event.inputs.clear_circuit_breaker || 'false' }}
+        run: |
+          set -euo pipefail
+          ARGS=()
+          if [ "$CLEAR_CIRCUIT" = "true" ]; then ARGS+=( --clear-circuit-breaker ); fi
+          PYTHONPATH=.github/scripts python3 -m v2.watch.ledger \
+            --result "$RESULT" \
+            --record "backslashxx_kernelsu:${IDEMPOTENCY_KEY}:${KSU_COMMIT_INPUT}" \
+            --run-id "${{ github.run_id }}" \
+            --workflow "${{ github.workflow }}" \
+            --base-sha "${{ github.sha }}" \
+            --push "${ARGS[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
