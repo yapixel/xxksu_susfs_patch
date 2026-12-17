@@ -1,4 +1,6 @@
 name: "51 Patch: Multi-Kernel Dynamic Generation & Verification"
+# Key echo: watcher duplicate suppression parses displayTitle for the keys.
+run-name: "51 Patch SuSFS ${{ inputs.sultan_idempotency_key }} ${{ inputs.gki_idempotency_key }}"
 
 on:
   workflow_dispatch:
@@ -15,6 +17,27 @@ on:
         description: "Exact discovered GKI SuSFS SHA (empty: accepted revision)"
         required: false
         default: ""
+      expected_sultan_candidate_sha256:
+        description: "Watcher precheck Sultan Patch 51 candidate SHA-256 (empty: skip; mismatch warning-only)"
+        required: false
+        default: ""
+      expected_gki_candidate_sha256:
+        description: "Watcher precheck GKI Patch 51 candidate SHA-256 (empty: skip; mismatch warning-only)"
+        required: false
+        default: ""
+      sultan_idempotency_key:
+        description: "Watcher dispatch idempotency key for Sultan (empty: not watcher-dispatched)"
+        required: false
+        default: ""
+      gki_idempotency_key:
+        description: "Watcher dispatch idempotency key for GKI (empty: not watcher-dispatched)"
+        required: false
+        default: ""
+      clear_circuit_breaker:
+        description: "Clear dispatch circuit breaker for both SuSFS sources (D5 manual clear)"
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - main
@@ -124,14 +147,21 @@ jobs:
           cp -r "${{ github.workspace }}/susfs_src/kernel_patches/include/linux/susfs_def.h" include/linux/
 
       - name: Run Patch 51 Candidate Validation (Sultan 6.1)
+        env:
+          EXPECTED_CANDIDATE_SHA256: ${{ github.event.inputs.expected_sultan_candidate_sha256 || '' }}
         run: |
           set -euo pipefail
           echo "🚀 Running Candidate Generation & Validation for sultan-android14-6.1-patch51..."
+          ARGS=()
+          if [ -n "$EXPECTED_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256 "$EXPECTED_CANDIDATE_SHA256" )
+          fi
           PYTHONPATH="${{ github.workspace }}/.github/scripts" python3 -m v2.pipeline \
             --patch-id sultan-android14-6.1-patch51 \
             --upstream-input susfs_src \
             --target-tree kernel_tree \
-            --candidate-dir candidate_patches
+            --candidate-dir candidate_patches \
+            "${ARGS[@]}"
 
 
       - name: Real Kbuild objects and SuSFS symbol closure (sultan)
@@ -239,14 +269,21 @@ jobs:
           cp -r "${{ github.workspace }}/susfs_src/kernel_patches/include/linux/susfs_def.h" include/linux/
 
       - name: Run Patch 51 Candidate Validation (r38 Compatibility)
+        env:
+          EXPECTED_CANDIDATE_SHA256: ${{ github.event.inputs.expected_gki_candidate_sha256 || '' }}
         run: |
           set -euo pipefail
           echo "🚀 Running Candidate Generation & Validation for gki-android16-6.12-r38-patch51..."
+          ARGS=()
+          if [ -n "$EXPECTED_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256 "$EXPECTED_CANDIDATE_SHA256" )
+          fi
           PYTHONPATH="${{ github.workspace }}/.github/scripts" python3 -m v2.pipeline \
             --patch-id gki-android16-6.12-r38-patch51 \
             --upstream-input susfs_src \
             --target-tree kernel_tree \
-            --candidate-dir candidate_patches
+            --candidate-dir candidate_patches \
+            "${ARGS[@]}"
 
 
       - name: Real Kbuild objects and SuSFS symbol closure (gki)
@@ -304,6 +341,9 @@ jobs:
           path: candidate_patches/gki-android16-6.12-r38-patch51
 
       - name: Atomic Promotion & Delivery
+        env:
+          EXPECTED_SULTAN_CANDIDATE_SHA256: ${{ github.event.inputs.expected_sultan_candidate_sha256 || '' }}
+          EXPECTED_GKI_CANDIDATE_SHA256: ${{ github.event.inputs.expected_gki_candidate_sha256 || '' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -318,11 +358,56 @@ jobs:
               assert images and all(x["applied"] == x["postimage"] for x in images.values())
           PY
           echo "Executing Single Atomic Promotion & Delivery for Patch 51..."
+          ARGS=()
+          if [ -n "$EXPECTED_SULTAN_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256-target "sultan-android14-6.1-patch51:$EXPECTED_SULTAN_CANDIDATE_SHA256" )
+          fi
+          if [ -n "$EXPECTED_GKI_CANDIDATE_SHA256" ]; then
+            ARGS+=( --expected-candidate-sha256-target "gki-android16-6.12-r38-patch51:$EXPECTED_GKI_CANDIDATE_SHA256" )
+          fi
           PYTHONPATH="${{ github.workspace }}/.github/scripts" python3 -m v2.pipeline \
             --deliver-candidates \
             --candidate-target sultan-android14-6.1-patch51:candidate_patches/sultan-android14-6.1-patch51/51_deinlined_susfs_hooks_sultan-android14-6.1.patch \
             --candidate-target gki-android16-6.12-r38-patch51:candidate_patches/gki-android16-6.12-r38-patch51/51_deinlined_susfs_hooks_android16-6.12-2025-09_r38.patch \
-            --write-back
+            --write-back \
+            "${ARGS[@]}"
+
+      # Same bundle-archive pattern as generate-11-ksu-patch.yml, for the
+      # SuSFS source commits accepted by this delivery (read back from the
+      # post-delivery state so overrides/no-ops archive the accepted SHA).
+      # Tag/asset naming matches clean_room.fetch_archived_bundle
+      # (git-<sha> release, <sha>.bundle asset). NOTE: not yet exercised on
+      # GitHub Actions; first production run after merge is the real test.
+      - name: Archive SuSFS Source Commits as Git Bundles (force-push fallback for fetch_git)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > "$RUNNER_TEMP/susfs-accepted.txt"
+          import json
+          sources = json.load(open(".github/upstream-state.json"))["sources"]["authoritative"]
+          for source_id in ("susfs_sultan", "susfs_gki"):
+              print(source_id, sources[source_id]["commit"])
+          PY
+          while read -r SOURCE_ID SUSFS_COMMIT; do
+            TAG="git-${SUSFS_COMMIT}"
+            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Already archived: $TAG ($SOURCE_ID)"
+              continue
+            fi
+            rm -rf susfs_archive
+            git init -q susfs_archive
+            git -C susfs_archive remote add origin "$SUSFS_REPO_URL"
+            git -C susfs_archive fetch -q --depth=1 origin "$SUSFS_COMMIT"
+            git -C susfs_archive fetch -q --unshallow origin "$SUSFS_COMMIT"
+            git -C susfs_archive update-ref refs/heads/archived "$SUSFS_COMMIT"
+            git -C susfs_archive bundle create "$RUNNER_TEMP/${SUSFS_COMMIT}.bundle" refs/heads/archived
+            git bundle verify "$RUNNER_TEMP/${SUSFS_COMMIT}.bundle"
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "${{ github.sha }}" \
+              --title "SuSFS archived commit ${SUSFS_COMMIT} (${SOURCE_ID})" \
+              --notes "Git bundle of ${SUSFS_REPO_URL}@${SUSFS_COMMIT} (${SOURCE_ID}), fallback for fetch_git if upstream force-push orphans it." \
+              "$RUNNER_TEMP/${SUSFS_COMMIT}.bundle"
+          done < "$RUNNER_TEMP/susfs-accepted.txt"
 
       - name: Generate Statistics Report
         run: |
@@ -361,3 +446,44 @@ jobs:
         run: |
           PYTHONPATH=.github/scripts python3 -m v2.watch.escalation "${{ github.workflow }}" \
             "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" "${{ github.repository }}"
+
+  record_dispatch_ledger:
+    name: "Record Dispatch Ledger Outcome"
+    needs: [validate_sultan, validate_gki_r38, promote_and_deliver]
+    # Separate job (also runs when a validator failed and delivery was
+    # skipped): a failed production run stays red regardless of this job;
+    # ledger write-back touches only upstream-state.json on main and is a
+    # no-op when there is nothing to record (manual FULL_STATE_NOOP).
+    if: always() && github.event_name == 'workflow_dispatch' && (needs.promote_and_deliver.result == 'success' || needs.validate_sultan.result == 'failure' || needs.validate_gki_r38.result == 'failure' || needs.promote_and_deliver.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Append dispatch_ledger entries and push
+        env:
+          RESULT: ${{ needs.promote_and_deliver.result == 'success' && 'success' || 'failure' }}
+          SULTAN_KEY: ${{ github.event.inputs.sultan_idempotency_key || '' }}
+          GKI_KEY: ${{ github.event.inputs.gki_idempotency_key || '' }}
+          SULTAN_COMMIT_INPUT: ${{ github.event.inputs.sultan_susfs_commit || '' }}
+          GKI_COMMIT_INPUT: ${{ github.event.inputs.gki_susfs_commit || '' }}
+          CLEAR_CIRCUIT: ${{ github.event.inputs.clear_circuit_breaker || 'false' }}
+        run: |
+          set -euo pipefail
+          ARGS=()
+          if [ "$CLEAR_CIRCUIT" = "true" ]; then ARGS+=( --clear-circuit-breaker ); fi
+          PYTHONPATH=.github/scripts python3 -m v2.watch.ledger \
+            --result "$RESULT" \
+            --record "susfs_sultan:${SULTAN_KEY}:${SULTAN_COMMIT_INPUT}" \
+            --record "susfs_gki:${GKI_KEY}:${GKI_COMMIT_INPUT}" \
+            --run-id "${{ github.run_id }}" \
+            --workflow "${{ github.workflow }}" \
+            --base-sha "${{ github.sha }}" \
+            --push "${ARGS[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

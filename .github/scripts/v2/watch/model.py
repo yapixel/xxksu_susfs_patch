@@ -33,6 +33,9 @@ class SourceResult:
     details: str = ""
     candidate_patch: Optional[str] = None
     candidate_patch_name: Optional[str] = None
+    # SHA-256 (hex, no prefix) of candidate_patch bytes from watcher precheck;
+    # production compares its own candidate against this (warning-only, P1).
+    candidate_sha256: Optional[str] = None
     reproduction_command: str = ""
 
     def requires_escalation(self) -> bool:
@@ -40,6 +43,7 @@ class SourceResult:
         return self.classification in (
             WatchClassification.SEMANTIC_DRIFT,
             WatchClassification.ANCHOR_DRIFT,
+            WatchClassification.REFERENCE_DRIFT,
             WatchClassification.SOURCE_IDENTITY_ERROR,
         )
 
@@ -57,6 +61,7 @@ class SourceResult:
             "details": self.details,
             "has_candidate_patch": bool(self.candidate_patch),
             "candidate_patch_name": self.candidate_patch_name,
+            "candidate_sha256": self.candidate_sha256,
             "reproduction_command": self.reproduction_command,
         }
 
@@ -67,10 +72,12 @@ class WatchReport:
     results: Tuple[SourceResult, ...]
     timestamp: str
     escalations: Tuple[Mapping[str, str], ...] = ()
+    # Accepted-commit reachability warnings (orphan risk), one per source.
+    accepted_warnings: Tuple[str, ...] = ()
 
     @property
     def has_failures(self) -> bool:
-        return any(r.requires_escalation() for r in self.results)
+        return bool(self.accepted_warnings) or any(r.requires_escalation() for r in self.results)
 
     @property
     def has_candidates(self) -> bool:
@@ -81,6 +88,7 @@ class WatchReport:
             "timestamp": self.timestamp,
             "results": [r.to_dict() for r in self.results],
             "escalations": list(self.escalations),
+            "accepted_warnings": list(self.accepted_warnings),
             "summary": {
                 c.value: sum(1 for r in self.results if r.classification == c)
                 for c in WatchClassification

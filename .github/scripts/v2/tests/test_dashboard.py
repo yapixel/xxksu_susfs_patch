@@ -671,5 +671,45 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(branch, "test_ref")
 
 
+class DashboardHeartbeatTests(unittest.TestCase):
+    """P4: last_watch_at heartbeat rendering/parsing and accepted warnings."""
+
+    def test_render_includes_last_watch_at_at_top(self):
+        body = render_dashboard_body(report=make_clean_report(), repo_root=REPO_ROOT)
+        self.assertIn("- **last_watch_at:** `2026-09-24T22:00:00Z`", body)
+        # Heartbeat sits in the header, before the source list.
+        self.assertLess(body.index("last_watch_at"), body.index("## Upstream Sources"))
+
+    def test_parse_and_staleness(self):
+        from datetime import datetime, timezone
+        from v2.watch.dashboard import is_heartbeat_stale, parse_last_watch_at
+        body = render_dashboard_body(report=make_clean_report(), repo_root=REPO_ROOT)
+        parsed = parse_last_watch_at(body)
+        self.assertEqual(parsed, datetime(2026, 9, 24, 22, 0, tzinfo=timezone.utc))
+        self.assertFalse(is_heartbeat_stale(
+            body, now=datetime(2026, 9, 26, 9, 0, tzinfo=timezone.utc)))  # 35h
+        self.assertTrue(is_heartbeat_stale(
+            body, now=datetime(2026, 9, 26, 11, 0, tzinfo=timezone.utc)))  # 37h
+        # Legacy dashboard body (pre-rename) still parses.
+        legacy = "- **Last Evaluated:** `2026-09-24T22:00:00+00:00`\n"
+        self.assertEqual(parse_last_watch_at(legacy), parsed)
+        # Missing/unparseable heartbeat is stale, never silently healthy.
+        self.assertIsNone(parse_last_watch_at("no heartbeat here"))
+        self.assertTrue(is_heartbeat_stale("no heartbeat here"))
+        self.assertTrue(is_heartbeat_stale("- **last_watch_at:** `not-a-time`"))
+
+    def test_accepted_warnings_render_and_require_action(self):
+        clean = make_clean_report()
+        report = WatchReport(
+            results=clean.results, timestamp=clean.timestamp,
+            accepted_warnings=("susfs_gki: accepted commit abc is not reachable",))
+        self.assertTrue(report.has_failures)
+        self.assertEqual(calculate_overall_status(report), OverallStatus.ACTION_REQUIRED)
+        body = render_dashboard_body(report=report, repo_root=REPO_ROOT)
+        self.assertIn("## ⚠️ Accepted Commit Reachability", body)
+        self.assertIn("susfs_gki: accepted commit abc is not reachable", body)
+        self.assertIn("🔴 ACTION REQUIRED", body)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,83 @@
+name: "Upstream Watch Heartbeat"
+
+# Independent check that the daily upstream watcher is still alive: the
+# dashboard issue (label upstream-status) carries a last_watch_at heartbeat
+# that the watcher refreshes every run, including NO_CHANGE runs. If it is
+# missing or older than 36h, open/update an escalation issue and fail this
+# workflow so the silence itself is noticed. NOTE: not yet exercised on
+# GitHub Actions; first scheduled run after merge is the real test.
+on:
+  schedule:
+    # Every 6 hours; alert threshold is a >36h-old heartbeat.
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  heartbeat:
+    name: "Check dashboard last_watch_at heartbeat"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check heartbeat and escalate if stale
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.github/scripts python3 - <<'PY'
+          import json, os, subprocess, sys
+          from v2.watch.dashboard import is_heartbeat_stale, parse_last_watch_at
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          TITLE = "[watch-heartbeat] Upstream watch heartbeat stale (>36h)"
+
+          def gh(*args):
+              return subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout
+
+          dashboards = json.loads(gh(
+              "issue", "list", "--repo", repo, "--state", "open",
+              "--label", "upstream-status", "--json", "number,url,body"))
+          body = dashboards[0].get("body", "") if len(dashboards) == 1 else ""
+          last = parse_last_watch_at(body)
+          stale = len(dashboards) != 1 or is_heartbeat_stale(body, max_age_hours=36)
+          detail = (f"dashboard issues found: {len(dashboards)}; "
+                    f"last_watch_at: {last.isoformat() if last else 'missing/unparseable'}")
+          print(detail)
+
+          existing = [i for i in json.loads(gh(
+              "issue", "list", "--repo", repo, "--state", "open",
+              "--search", "watch-heartbeat in:title", "--json", "number,title,url"))
+              if i["title"] == TITLE]
+
+          if not stale:
+              for issue in existing:
+                  gh("issue", "close", str(issue["number"]), "--repo", repo,
+                     "--comment", f"Heartbeat recovered. {detail}")
+              print("Heartbeat fresh.")
+              sys.exit(0)
+
+          text = ("The upstream watcher dashboard heartbeat is stale or missing, "
+                  "so daily drift detection may have silently stopped.\n\n"
+                  f"- {detail}\n"
+                  "- Expected: `last_watch_at` refreshed daily by upstream-watch.yml "
+                  "(including NO_CHANGE runs); alert threshold 36h.\n"
+                  "- Check the Upstream Watch workflow runs and re-run it manually.")
+          if existing:
+              # No repeat comment every 6h; the open issue plus this red run is the alert.
+              print(f"Already escalated: {existing[0]['url']}")
+          else:
+              url = gh("issue", "create", "--repo", repo, "--title", TITLE,
+                       "--label", "agy-required", "--body", text).strip()
+              print(f"Created {url}")
+          sys.exit(1)
+          PY

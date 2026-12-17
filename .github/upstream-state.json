@@ -1,8 +1,10 @@
 {
+  "dispatch_ledger": [],
   "schema": "xxksu-susfs-upstream-state/v1",
   "sources": {
     "authoritative": {
       "backslashxx_kernelsu": {
+        "blocked_commits": [],
         "commit": "bbb42faedcc91d820fdb4a7fdd439c9a519d0268",
         "ref": "rebase",
         "relevant_content_hash": "sha256:a28c191b1ab6d4fd6a747cad7678edc23e8da210ec0b6f469a4cff3d696934b7",
@@ -28,6 +30,7 @@
         }
       },
       "susfs_gki": {
+        "blocked_commits": [],
         "commit": "d76cbfa9b467183868bccb0dc7e202e6eefb4327",
         "ref": "gki-android16-6.12",
         "relevant_content_hash": "sha256:cb3fbb194686b7071bbe3bd0cdffe0a7a777de191bba9a9e7a02006be411ff5b",
@@ -41,6 +44,7 @@
         }
       },
       "susfs_sultan": {
+        "blocked_commits": [],
         "commit": "f72dc191bd43b46c9085425ddaa92a9748e9a455",
         "ref": "sultan-shiba-susfs-minimal",
         "relevant_content_hash": "sha256:2dbf5258b5a9ef601c43a69d3aff0bc4c28f9a5d88a0580e4dcefa0299d479bc",

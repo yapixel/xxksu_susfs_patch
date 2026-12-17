@@ -37,6 +37,7 @@ from typing import Mapping, Optional, Sequence, Tuple
 
 from .adapters.xxksu import PATCH11_CANONICAL_FILES, generate_patch11
 from .engine.diff_parser import parse_patch
+from .manifests.advance import verify_provenance
 from .manifests.patch_manifest import verify_patch_manifest, generate_patch_manifest, format_manifest
 from .semantic.gate import verify_semantic_gate_for_pipeline
 from .semantic.registry import SemanticRegistry
@@ -422,6 +423,20 @@ def _publish_metadata(updates: Mapping[Path, bytes], repo_root: Path) -> None:
             raise PromotionError("Manifest consistency check failed:\n" + "\n".join(errors))
 
 
+def _verify_provenance_after_publish(repo_root: Path) -> None:
+    """Fail closed before delivery if published records are incoherent (P3).
+
+    Runs after _publish_metadata in both promotion paths; a failure leaves
+    the working tree unpublished (no commit/push) rather than delivering
+    state/BASELINE/manifest records that disagree with each other.
+    """
+    ok, errors = verify_provenance(repo_root)
+    if not ok:
+        raise PromotionError(
+            "post-publish provenance verification failed:\n"
+            + "\n".join(f"  - {e}" for e in errors))
+
+
 def _resolve_repo_slug(repo_root: Path, git_remote: str) -> Optional[str]:
     """Resolve GitHub owner/repo slug from GITHUB_REPOSITORY or git remote URL."""
     slug = os.environ.get("GITHUB_REPOSITORY")
@@ -662,6 +677,7 @@ def deliver_multi_candidates(
     git_branch: str = "main",
     verify_raw_url: bool = True,
     upstream_commits: Optional[Mapping[str, str]] = None,
+    expected_candidate_sha256: Optional[Mapping[str, str]] = None,
 ) -> Tuple[bool, bool, Optional[str], dict[str, str]]:
     """Atomically promote and deliver multiple validated candidates to git.
 
@@ -693,6 +709,9 @@ def deliver_multi_candidates(
         cand_sha = hashlib.sha256(cand_bytes).hexdigest()
         candidate_data[patch_id] = (cand_path, cand_bytes, cand_sha)
         candidate_shas[patch_id] = cand_sha
+        # P1 production-equivalence assertion (warning-only on mismatch).
+        check_expected_candidate_sha(
+            patch_id, cand_sha, (expected_candidate_sha256 or {}).get(patch_id))
 
 
     # Compare candidates against existing public files
@@ -726,6 +745,7 @@ def deliver_multi_candidates(
             raise PromotionError(f"Promoted file at {public_path} does not match candidate bytes")
 
     _publish_metadata(metadata_updates, repo_root)
+    _verify_provenance_after_publish(repo_root)
 
     if not write_back:
         return True, False, None, candidate_shas
@@ -854,6 +874,46 @@ def deliver_multi_candidates(
     return True, pushed, commit_sha, candidate_shas
 
 
+def check_expected_candidate_sha(
+    patch_id: str,
+    candidate_sha256: str,
+    expected_candidate_sha256: Optional[str],
+) -> str:
+    """Compare production candidate SHA with watcher precheck SHA (P1).
+
+    Returns "skipped" (no expected, e.g. manual dispatch), "match", or
+    "mismatch". Conservative default per SAFE_REGEN_DESIGN §8: mismatch is a
+    loud warning (log + ::warning:: + step summary), NOT a hard failure,
+    until Ito decides when to switch to hard-fail after a warning period.
+    """
+    expected = (expected_candidate_sha256 or "").strip().lower().removeprefix("sha256:")
+    if not expected:
+        logger.info("Expected candidate SHA check skipped for %s (none supplied)", patch_id)
+        return "skipped"
+    actual = candidate_sha256.strip().lower()
+    if expected == actual:
+        status, line = "match", (
+            f"EXPECTED_CANDIDATE_SHA_MATCH {patch_id}: production candidate "
+            f"{actual} == watcher precheck candidate")
+        logger.info(line)
+    else:
+        status, line = "mismatch", (
+            f"EXPECTED_CANDIDATE_SHA_MISMATCH {patch_id}: production candidate "
+            f"{actual} != watcher precheck expected {expected} "
+            "(warning-only; not failing production pending Ito hard-fail decision)")
+        logger.warning(line)
+        print(f"::warning::{line}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write(f"- {line}\n")
+        except OSError as exc:  # summary is best-effort; never fail production
+            logger.warning("Failed to write step summary: %s", exc)
+    print(line)
+    return status
+
+
 def run_pipeline(
     patch_id: str,
     upstream_input: Path,
@@ -868,6 +928,7 @@ def run_pipeline(
     git_remote: str = "origin",
     git_branch: str = "main",
     verify_raw_url: bool = True,
+    expected_candidate_sha256: Optional[str] = None,
 ) -> PipelineResult:
     """Execute the full generation -> candidate -> validation -> promotion pipeline."""
     if repo_root is None:
@@ -941,6 +1002,8 @@ def run_pipeline(
 
     candidate_bytes = candidate_path.read_bytes()
     candidate_sha = hashlib.sha256(candidate_bytes).hexdigest()
+    # P1 production-equivalence assertion (warning-only on mismatch).
+    check_expected_candidate_sha(patch_id, candidate_sha, expected_candidate_sha256)
 
     # Step 3: Exact validation of candidate artifact
     syntax_errors = validate_patch_syntax(candidate_text_1)
@@ -1033,6 +1096,7 @@ def run_pipeline(
             )
 
         _publish_metadata(metadata_updates, repo_root)
+        _verify_provenance_after_publish(repo_root)
         updated_upstream_state = Path(".github/upstream-state.json") in metadata_updates
 
         # Step 6: Delivery / Write-Back (origin/main)
@@ -1084,6 +1148,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--no-verify-raw", action="store_true", default=False, help="Skip raw.githubusercontent.com network verification (for offline tests)")
     parser.add_argument("--deliver-candidates", action="store_true", default=False, help="Atomically deliver multiple validated candidates")
     parser.add_argument("--candidate-target", action="append", default=[], help="Target candidate in format patch_id:candidate_file_path")
+    parser.add_argument("--expected-candidate-sha256", default=None, help="Watcher precheck candidate SHA-256 to compare (warning-only on mismatch; empty = skip)")
+    parser.add_argument("--expected-candidate-sha256-target", action="append", default=[], help="Per-target watcher precheck SHA for --deliver-candidates, format patch_id:sha256")
 
     args = parser.parse_args(argv)
 
@@ -1098,11 +1164,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 pid, path_str = item.split(":", 1)
                 targets[pid.strip()] = Path(path_str.strip()).resolve()
 
+            expected_targets = {}
+            for item in args.expected_candidate_sha256_target:
+                if ":" not in item:
+                    raise ValueError(f"Invalid --expected-candidate-sha256-target format (expected patch_id:sha256): {item}")
+                epid, esha = item.split(":", 1)
+                if esha.strip():
+                    expected_targets[epid.strip()] = esha.strip()
             promoted, pushed, commit_sha, candidate_shas = deliver_multi_candidates(
                 targets,
                 repo_root=args.repo_root,
                 write_back=args.write_back,
                 verify_raw_url=not args.no_verify_raw,
+                expected_candidate_sha256=expected_targets,
             )
             status_str = "DELIVERED" if pushed else ("PROMOTED" if promoted else "NO_OP (up to date)")
             print(f"✅ Multi-candidate delivery SUCCESS [{status_str}]:")
@@ -1127,6 +1201,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             check_only=args.check_only,
             write_back=args.write_back,
             verify_raw_url=not args.no_verify_raw,
+            expected_candidate_sha256=args.expected_candidate_sha256,
         )
         status_str = (
             "DELIVERED"

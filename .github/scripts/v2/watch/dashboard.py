@@ -8,7 +8,7 @@ open escalations, and up to 10 recent state transition events).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 import json
 import logging
@@ -122,7 +122,7 @@ def calculate_overall_status(
         esc for esc in open_escalations
         if esc.get("source_id") in authoritative_sources
     ]
-    if authoritative_failures or open_auth_escalations:
+    if authoritative_failures or open_auth_escalations or report.accepted_warnings:
         return OverallStatus.ACTION_REQUIRED
 
     # 2. Authoritative SAFE_REGEN_CANDIDATE
@@ -493,6 +493,10 @@ def render_source_identity(result: SourceResult, info: Mapping[str, Any]) -> str
         lines.append(f"- Accepted commit: {commit_link(accepted) or 'unavailable'}")
         if result.new_identity and result.new_identity != accepted:
             lines.append(f"- Discovered commit: {commit_link(result.new_identity) or 'unavailable'}")
+    blocked = info.get("blocked_commits") if isinstance(info, Mapping) else None
+    if isinstance(blocked, (list, tuple)) and blocked:
+        lines.append("- Blocked commits (manual veto, no auto-dispatch): "
+                     + ", ".join(f"`{str(c)[:12]}`" for c in blocked))
     if (result.classification != WatchClassification.NO_CHANGE
             and result.old_content_hash != result.new_content_hash
             and (reference or result.old_identity == result.new_identity)):
@@ -546,18 +550,44 @@ def render_dashboard_body(
         "",
         f"**Overall Status:** {overall_status.value}",
         "",
-        f"- **Last Evaluated:** `{report.timestamp}`",
+        f"- **last_watch_at:** `{report.timestamp}`",
         f"- **Watcher Revision:** `{revision}` (`{branch}`)",
         f"- **Actions Run:** {actions_str}",
         "",
+    ]
+    if report.accepted_warnings:
+        lines.extend(["## ⚠️ Accepted Commit Reachability", ""])
+        lines.extend(f"- {warning}" for warning in report.accepted_warnings)
+        lines.append("")
+    lines.extend([
         "## Upstream Sources",
         "",
-    ]
+    ])
     state_file = root / ".github" / "upstream-state.json"
-    sources = json.loads(state_file.read_text(encoding="utf-8")).get("sources", {}) if state_file.is_file() else {}
+    state_data = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {}
+    sources = state_data.get("sources", {}) if isinstance(state_data, dict) else {}
     for result in report.results:
         info = sources.get(result.source_type, {}).get(result.source_id, {})
         lines.extend([render_source_identity(result, info), ""])
+
+    # P2 dispatch guards: only rendered when state actually carries them
+    # (old state files without the optional fields render unchanged).
+    ledger = state_data.get("dispatch_ledger") if isinstance(state_data, dict) else None
+    failures: dict[str, int] = {}
+    if isinstance(ledger, (list, tuple)):
+        # Same counting as the circuit breaker: success/cleared resets.
+        from .checker import dispatch_failure_count
+        keys = {str(entry["idempotency_key"]) for entry in ledger
+                if isinstance(entry, Mapping) and entry.get("result") == "failure"
+                and entry.get("idempotency_key")}
+        failures = {key: dispatch_failure_count(ledger, key) for key in keys}
+        failures = {key: count for key, count in failures.items() if count > 0}
+    if failures:
+        lines.extend(["## Dispatch Guards", ""])
+        for key, count in sorted(failures.items())[:10]:
+            marker = " — circuit open, auto-dispatch suppressed" if count >= 2 else ""
+            lines.append(f"- Dispatch failures: `{key[:12]}` × {count}{marker}")
+        lines.append("")
 
     # 2. Production Patches (from manifest.json)
     lines.append("")
@@ -832,6 +862,35 @@ def sync_dashboard_issue(
         return (issue_url, False)
 
 
+def parse_last_watch_at(body: str) -> Optional[datetime]:
+    """Extract the dashboard heartbeat timestamp, or None if absent/unparseable.
+
+    Accepts the current `last_watch_at` line and the legacy `Last Evaluated`
+    line so the heartbeat check works against a dashboard rendered before
+    the rename. Naive timestamps are assumed UTC (watcher timestamps are UTC).
+    """
+    match = re.search(r"(?:last_watch_at|Last Evaluated):\*\*\s*`([^`]+)`", body or "")
+    if not match:
+        return None
+    text = match.group(1).strip()
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def is_heartbeat_stale(body: str, now: Optional[datetime] = None, max_age_hours: float = 36) -> bool:
+    """True if the dashboard heartbeat is missing/unparseable or older than max_age_hours."""
+    last = parse_last_watch_at(body)
+    if last is None:
+        return True
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    return current - last > timedelta(hours=max_age_hours)
+
+
 __all__ = [
     "DASHBOARD_TITLE",
     "DASHBOARD_LABEL",
@@ -850,4 +909,6 @@ __all__ = [
     "render_dashboard_body",
     "trim_body_if_needed",
     "sync_dashboard_issue",
+    "parse_last_watch_at",
+    "is_heartbeat_stale",
 ]
