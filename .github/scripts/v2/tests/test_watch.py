@@ -8,7 +8,9 @@ from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
+from v2.adapters.xxksu import PATCH11_CANONICAL_FILES
 from v2.watch.checker import (
+    PATCH11_DEPENDENCY_FILES,
     UpstreamWatcher,
     compute_composite_hash,
     compute_normalized_patch_hash,
@@ -116,6 +118,16 @@ class WatchStateTests(unittest.TestCase):
 
         self.assertNotIn("reference", sources)
 
+    def test_patch11_dependency_files_match_tracked_minus_canonical(self):
+        # H1 contract: the explicit dependency inventory must stay exactly
+        # tracked_files - canonical, so no dependency surface can drift
+        # outside the SEMANTIC_DRIFT rule unnoticed.
+        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        tracked = set(data["sources"]["authoritative"]["backslashxx_kernelsu"]["tracked_files"])
+        self.assertEqual(set(PATCH11_DEPENDENCY_FILES), tracked - set(PATCH11_CANONICAL_FILES))
+        self.assertFalse(set(PATCH11_DEPENDENCY_FILES) & set(PATCH11_CANONICAL_FILES))
+        self.assertEqual(len(PATCH11_DEPENDENCY_FILES), len(set(PATCH11_DEPENDENCY_FILES)))
+
     @patch("subprocess.run")
     def test_fetch_remote_commit_resolves_exact_ref(self, mock_run):
         # When git ls-remote returns multiple refs including HEAD, exact ref must match
@@ -200,6 +212,55 @@ class WatchClassificationTests(unittest.TestCase):
         self.assertEqual(res.classification, WatchClassification.ANCHOR_DRIFT)
         self.assertTrue(res.requires_escalation())
         self.assertIn("kernel/Kconfig", res.affected_files)
+
+    @patch("v2.watch.checker.fetch_remote_commit", return_value="b" * 40)
+    @patch("v2.watch.checker.fetch_git_files")
+    def test_dependency_drift_mixed_with_canonical_is_semantic_not_safe(self, mock_files, _commit):
+        # H1: any dependency-surface file among affected_files blocks
+        # SAFE_REGEN (and therefore dispatch), even alongside canonical drift.
+        mock_files.return_value = {
+            "kernel/Kconfig": "changed canonical",
+            "kernel/kernel_compat.h": "changed dependency",
+        }
+        info = {
+            "repository": "https://github.com/backslashxx/KernelSU.git",
+            "ref": "master",
+            "commit": "0b138d6a9cfe4dc163aa05c21b1e6a14ff868230",
+            "relevant_content_hash": "sha256:old_hash",
+            "tracked_files": {
+                "kernel/Kconfig": "sha256:different_hash",
+                "kernel/kernel_compat.h": "sha256:different_hash",
+            },
+        }
+        res = self.watcher.check_backslashxx_kernelsu(info, fetch_remote=True)
+        self.assertEqual(res.classification, WatchClassification.SEMANTIC_DRIFT)
+        self.assertTrue(res.requires_escalation())
+        self.assertIsNone(res.candidate_patch)
+        self.assertIn("Dependency source review required: kernel/kernel_compat.h", res.details)
+
+    @patch("v2.watch.checker.fetch_remote_commit", return_value="c" * 40)
+    @patch("v2.watch.checker.fetch_git_files")
+    @patch("v2.watch.checker.evaluate_semantic_gate")
+    @patch("v2.watch.checker.create_source_bundle")
+    @patch("v2.watch.checker.generate_patch11", return_value="candidate patch")
+    @patch("v2.watch.checker.apply_patch_to_bundle")
+    def test_canonical_only_drift_can_still_be_safe(self, _apply, _gen, _bundle, mock_gate,
+                                                    mock_files, _commit):
+        # H1 must not over-block: canonical-only drift that passes the gate
+        # and exact application remains SAFE_REGEN_CANDIDATE.
+        mock_gate.return_value = MagicMock(passed=True)
+        mock_files.return_value = {"kernel/Kconfig": "changed canonical"}
+        info = {
+            "repository": "https://github.com/backslashxx/KernelSU.git",
+            "ref": "master",
+            "commit": "0b138d6a9cfe4dc163aa05c21b1e6a14ff868230",
+            "relevant_content_hash": "sha256:old_hash",
+            "tracked_files": {"kernel/Kconfig": "sha256:different_hash"},
+        }
+        res = self.watcher.check_backslashxx_kernelsu(info, fetch_remote=True)
+        self.assertEqual(res.classification, WatchClassification.SAFE_REGEN_CANDIDATE, res.details)
+        self.assertFalse(res.requires_escalation())
+        self.assertEqual(res.candidate_patch, "candidate patch")
 
     @patch("v2.watch.checker.fetch_url_content")
     def test_reference_drift_when_reference_changes(self, mock_url):
@@ -549,8 +610,6 @@ class XxksuDependencyRewriteTests(unittest.TestCase):
     def test_dependency_only_orphan_revision_enters_review_and_becomes_current(self):
         import subprocess
         import tempfile
-        from v2.adapters.xxksu import PATCH11_CANONICAL_FILES
-        from v2.engine.diff_parser import parse_patch
         from v2.source.baseline import load_authoritative_bundle
 
         state = json.loads(STATE_FILE.read_text())
@@ -590,15 +649,15 @@ class XxksuDependencyRewriteTests(unittest.TestCase):
                                            cwd=tree).returncode, 1)
             watcher = UpstreamWatcher(REPO_ROOT, STATE_FILE)
             result = watcher.check_backslashxx_kernelsu(info)
-            self.assertEqual(result.classification, WatchClassification.SAFE_REGEN_CANDIDATE, result.details)
+            # H1: dependency-only drift enters source review as
+            # SEMANTIC_DRIFT (escalation, no candidate, no dispatch);
+            # it must not classify SAFE_REGEN_CANDIDATE.
+            self.assertEqual(result.classification, WatchClassification.SEMANTIC_DRIFT, result.details)
+            self.assertTrue(result.requires_escalation())
+            self.assertIsNone(result.candidate_patch)
             self.assertEqual((result.old_identity, result.new_identity), (old, new))
             self.assertEqual(result.affected_files, (dependency,))
-            self.assertIn("dependency", result.details.lower())
-            self.assertIn("review", result.details.lower())
-            self.assertEqual({f.old_path.removeprefix("a/") for f in parse_patch(result.candidate_patch).files},
-                             set(PATCH11_CANONICAL_FILES))
-            self.assertEqual(result.candidate_patch,
-                             (REPO_ROOT / "patches/xxksu/11_enable_susfs_for_ksu.patch").read_text())
+            self.assertIn("Dependency source review required: " + dependency, result.details)
             info["commit"] = new  # simulated acceptance; next comparison uses B
             info["tracked_files"][dependency] = "sha256:" + hashlib.sha256((tree / dependency).read_bytes()).hexdigest()
             info["relevant_content_hash"] = compute_composite_hash(info["tracked_files"])

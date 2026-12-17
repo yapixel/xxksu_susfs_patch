@@ -34,6 +34,22 @@ from .model import SourceResult, WatchClassification, WatchReport
 
 logger = logging.getLogger(__name__)
 
+# Tracked xxKSU files that are dependency surfaces, not Patch 11 mutation
+# targets (AGENTS.md, Watch section). This must equal the backslashxx_kernelsu
+# tracked_files in .github/upstream-state.json minus PATCH11_CANONICAL_FILES;
+# test_watch.py asserts that consistency. Drift in any of these requires
+# source review, so it can never classify as SAFE_REGEN_CANDIDATE.
+PATCH11_DEPENDENCY_FILES: Tuple[str, ...] = (
+    "kernel/downstream/ksu_hostsredirect.h",
+    "kernel/feature/kernel_umount.c",
+    "kernel/feature/sucompat.c",
+    "kernel/hook/lsm_hooks_list.c",
+    "kernel/hook/syscall_table_hook_arm64.c",
+    "kernel/kernel_compat.h",
+    "kernel/kernel_includes.h",
+    "kernel/runtime/ksud_integration.c",
+)
+
 
 def compute_composite_hash(file_hashes: Mapping[str, str]) -> str:
     """Compute deterministic SHA-256 hash of sorted {path: sha256} mapping."""
@@ -258,7 +274,29 @@ class UpstreamWatcher:
                 reproduction_command=repro_cmd,
             )
 
-        # Relevant files changed! Evaluate anchors and semantics via authoritative shared gate.
+        # Dependency-surface drift requires source review (AGENTS.md): a
+        # mechanically valid candidate is not proof of dependency semantics.
+        # Any affected file outside the canonical Patch 11 targets (the
+        # PATCH11_DEPENDENCY_FILES inventory, or an unlisted tracked file)
+        # fails closed as SEMANTIC_DRIFT and is never dispatched.
+        dependency_files = [p for p in affected_files if p not in PATCH11_CANONICAL_FILES]
+        if dependency_files:
+            return SourceResult(
+                source_id=source_id,
+                source_type="authoritative",
+                classification=WatchClassification.SEMANTIC_DRIFT,
+                old_identity=old_commit,
+                new_identity=new_commit,
+                old_content_hash=old_hash,
+                new_content_hash=new_hash,
+                affected_files=tuple(affected_files),
+                details=("Dependency source review required: " + ", ".join(dependency_files)
+                         + ". Dependency drift is not SAFE_REGEN; candidate generation "
+                           "alone does not approve dependency semantics."),
+                reproduction_command=repro_cmd,
+            )
+
+        # Relevant canonical files changed! Evaluate anchors and semantics via authoritative shared gate.
         gate_res = evaluate_semantic_gate(
             "xxksu",
             upstream_contents=fetched_contents,
@@ -299,12 +337,9 @@ class UpstreamWatcher:
                 old_content_hash=old_hash,
                 new_content_hash=new_hash,
                 affected_files=tuple(affected_files),
-                details=(f"Source change detected across {len(affected_files)} tracked files. "
-                         "Candidate Patch 11 generated and verified with exact application; "
-                         "this is not approval of dependency semantics. "
-                         + ("Dependency source review required: " + ", ".join(
-                             p for p in affected_files if p not in PATCH11_CANONICAL_FILES)
-                            if any(p not in PATCH11_CANONICAL_FILES for p in affected_files) else "")),
+                details=(f"Source change detected across {len(affected_files)} tracked files, "
+                         "all within the Patch 11 canonical files; dependency surfaces unchanged. "
+                         "Candidate Patch 11 generated and verified with exact application."),
                 candidate_patch=candidate_patch,
                 candidate_patch_name="11_enable_susfs_for_ksu.patch",
                 reproduction_command=repro_cmd,
