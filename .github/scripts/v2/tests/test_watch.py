@@ -604,6 +604,60 @@ class SuSFSWatcherRegressionTests(unittest.TestCase):
         self.assertTrue(res.requires_escalation())
         self.assertIn("UNKNOWN semantic units", res.details)
 
+    @patch("v2.watch.checker.fetch_remote_commit", return_value="new_gki_commit_2528bdb0")
+    @patch("v2.watch.checker.fetch_git_files")
+    def test_susfs_baseline_fetch_failure_fails_closed_without_dispatch(self, mock_files, _mock_commit):
+        # H3: accepted Patch 50/10 baseline fetch failure must not degrade to
+        # a fixture/empty comparison that can still classify SAFE.
+        import tempfile
+        from v2.watch import cli
+
+        p50 = "kernel_patches/50_add_susfs_in_gki-android16-6.12.patch"
+        p10 = "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch"
+        new_contents = {p50: "new patch 50\n", p10: "new patch 10\n"}
+        info = {
+            "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
+            "ref": "gki-android16-6.12",
+            "commit": "old_commit_c8f64e41",
+            "relevant_content_hash": "sha256:old_hash",
+            "tracked_files": {p50: "sha256:different", p10: "sha256:different"},
+        }
+
+        def fetch_or_fail(repo_url, commit, paths):
+            if commit == info["commit"]:
+                raise FileNotFoundError(
+                    f"Missing required tracked files at {commit}: {p10}")
+            return {p: new_contents[p] for p in paths}
+
+        for side_effect in (fetch_or_fail,
+                            lambda url, commit, paths: (
+                                {p50: "old patch 50\n"} if commit == info["commit"]
+                                else {p: new_contents[p] for p in paths})):
+            with self.subTest(side_effect=side_effect):
+                mock_files.side_effect = side_effect
+                res = self.watcher.check_susfs_authoritative(
+                    "susfs_gki", "gki-android16-6.12", info, fetch_remote=True)
+                self.assertEqual(res.classification, WatchClassification.SOURCE_IDENTITY_ERROR)
+                self.assertTrue(res.requires_escalation())
+                self.assertIsNone(res.candidate_patch)
+                self.assertIn("susfs_gki", res.details)
+                self.assertIn(p50, res.details)
+                self.assertIn(p10, res.details)
+                self.assertIn(info["commit"], res.details)
+
+                # The CLI dispatches production only for SAFE_REGEN_CANDIDATE:
+                # this result must produce no dispatch plan.
+                report = WatchReport(results=(res,), timestamp="2026-12-17T00:00:00Z")
+                with tempfile.TemporaryDirectory() as td, \
+                        patch.object(cli.UpstreamWatcher, "run_all", return_value=report), \
+                        patch("v2.manifests.patch_manifest.verify_patch_manifest",
+                              return_value=(True, [])):
+                    rc = cli.main(["--state-file", str(STATE_FILE),
+                                   "--repo-root", str(REPO_ROOT),
+                                   "--candidate-dir", td,
+                                   "--no-dashboard", "--json"])
+                    self.assertEqual(rc, 0)
+                    self.assertFalse((Path(td) / "dispatch.json").exists())
 
 
 class XxksuDependencyRewriteTests(unittest.TestCase):

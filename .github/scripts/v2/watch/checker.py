@@ -489,14 +489,39 @@ class UpstreamWatcher:
                 reproduction_command=repro_cmd,
             )
 
-        # Fetch baseline files from old commit if available
-        old_contents: dict[str, str] = {}
+        # Fetch baseline files from the accepted commit. The semantic gate's
+        # UNKNOWN comparison is only as strong as this baseline: a failed or
+        # partial fetch must fail closed, never degrade to a fixture/empty
+        # baseline that can still yield SAFE_REGEN_CANDIDATE (H3).
+        # Patch 10 is a baseline file only where the source tracks it (GKI);
+        # the Sultan minimal branch does not carry it.
         patch10_file = "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch"
-        fetch_keys = [k for k in (patch50_file, patch10_file) if k]
+        fetch_keys = [patch50_file]
+        if patch10_file in tracked_files:
+            fetch_keys.append(patch10_file)
         try:
             old_contents = fetch_git_files(repo_url, old_commit, fetch_keys)
+            missing_baseline = [k for k in fetch_keys if not old_contents.get(k)]
+            if missing_baseline:
+                raise FileNotFoundError(
+                    f"Baseline fetch returned no content for: {', '.join(missing_baseline)}")
         except Exception as exc:
-            logger.warning("Failed to fetch baseline files for semantic comparison: %s", exc)
+            return SourceResult(
+                source_id=source_id,
+                source_type="authoritative",
+                classification=WatchClassification.SOURCE_IDENTITY_ERROR,
+                old_identity=old_commit,
+                new_identity=new_commit,
+                old_content_hash=old_hash,
+                new_content_hash=new_hash,
+                affected_files=tuple(affected_files),
+                details=(
+                    f"Failed to fetch accepted baseline files for {source_id} ({target_id}) "
+                    f"from {repo_url} at {old_commit}: {', '.join(fetch_keys)}: {exc}. "
+                    "Refusing to classify against a degraded fixture/empty baseline."
+                ),
+                reproduction_command=repro_cmd,
+            )
 
         # Authoritative shared semantic gate: evaluate anchors, Patch 50, and Patch 10
         gate_res = evaluate_semantic_gate(
