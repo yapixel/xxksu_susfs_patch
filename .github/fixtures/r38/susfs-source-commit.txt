@@ -1,8 +1,8 @@
-tree 04c375392913b857115efa66e7ff84086df446c3
-parent 13815a70fb2f25e01783d4dccf5aa031e9facdbc
-author simonpunk <simonpunk2016@gmail.com> 1797150273 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1797150273 +0800
+tree 4bd6cb7b5c1e672d7c9c1ae78ab229e8c8cdcddb
+parent d76cbfa9b467183868bccb0dc7e202e6eefb4327
+author simonpunk <simonpunk2016@gmail.com> 1797517775 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1797517775 +0800
 
-kernel & KernelSU: Sync with upstrea and update symbol list
+KernelSU: Sync with upstream
 
-- See https://github.com/tiann/KernelSU/commit/825a389b6880bfdd483ab80e2d5949d0456162e0
+- See https://github.com/tiann/KernelSU/commit/6f02d30148555d8bed2ac4a2da8e8063013bfa59
