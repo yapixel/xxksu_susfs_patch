@@ -55,9 +55,9 @@
         "repository": "https://android.googlesource.com/kernel/common"
       },
       "relative_path": "patches/gki-android16-6.12/51_deinlined_susfs_hooks_android16-6.12-2025-09_r38.patch",
-      "sha256": "0561f70bf3513053e5b4da4d41694d18bc196338901ae344e657a5565d08c091",
+      "sha256": "6a95ad1e6dda1d109dedc259539b7ffe3545ef663d7b989f5d14b5e0757bdf2f",
       "susfs_lineage": {
-        "commit": "31aa0111a7ec3e6eaf7f02a9bf6fdb9a88b65c19",
+        "commit": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
         "ref": "gki-android16-6.12",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu"
       },
