@@ -35,7 +35,7 @@
     "kernel/feature/sucompat.c": "sha256:65869594b2f4ad210770d0a0a1279f3d2d08ffd3f96a6efe87c1ea06c57aa44a",
     "kernel/hook/setuid_hook.c": "sha256:b1dc8cd9a1f90424da2789bd4c16621df486ea48c255641e7813b202e23b58c0",
     "kernel/hook/syscall_table_hook_arm64.c": "sha256:1a7f6b4a827452a93f0a6eb8c0d628a77b3cadaaa5302b504ae7b0353dc75479",
-    "kernel/ksu.c": "sha256:b33ffa1cefe22be66e0305ff83741cd89bf2e4d3b27b6ac196d9f08a2cf36062",
+    "kernel/ksu.c": "sha256:c0bf5d9c87f7a3c033850d7016431f78a5597486127e6c36f7695e9281b6327b",
     "kernel/manager/pkg_observer.c": "sha256:24f4b52a7a75c0c011270693cdc70fb4248b61d42defc75864dcab7def31f8b8",
     "kernel/runtime/ksud_integration.c": "sha256:6d90429909bdc261357a36bf011e282fd696fe0be3ebceba868a0c2192f8c650",
     "kernel/selinux/rules.c": "sha256:9cdd0079c83c616977e0994809b3c3c6a3bd86e4878b43b3d6fa4d04aa26de79",
@@ -48,17 +48,17 @@
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/xxksu.json",
     "file_count": 14,
-    "identity": "sha256:9f050ae8a186758f473b01ad0771e78936880e5823464226b4329d277be559ca",
+    "identity": "sha256:50aaac5458fa82132de95be446a8a226fbecf0cd71b500c56cee5b2e72d141cf",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",
   "target_id": "xxksu",
   "upstream": {
-    "archive_sha256": "0ea487823183326b66d24c2aa48fef6fd17040e30c3a4caccec8e19bc413322c",
-    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/27c063f2eaaf796b2b5d347e3c18f9392747165f",
+    "archive_sha256": "d2167e2f98a2a6b2bfe7c0eef7e24736da3ead52a6f6bb3e18fb063901949dfd",
+    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/dd06ed62c1c93fa1e7b15499b4f41718a6377c33",
     "ref": "rebase",
     "repository": "https://github.com/RexxSU/KernelSU",
-    "resolved_commit": "27c063f2eaaf796b2b5d347e3c18f9392747165f",
-    "tree": "b465ce8e496418b6afa9e270699b2d703d106724"
+    "resolved_commit": "dd06ed62c1c93fa1e7b15499b4f41718a6377c33",
+    "tree": "5c40727edb37018bceeab694a992d7a176231841"
   }
 }
