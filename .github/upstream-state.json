@@ -1,5 +1,16 @@
 {
-  "dispatch_ledger": [],
+  "dispatch_ledger": [
+    {
+      "idempotency_key": "c981cda14ba64de06c61daaf6646b5fb776c5ef9e3764137a4f143ec4b1c5141",
+      "new_commit": "645cbae074d0c2d13490af771ec35326e399e816",
+      "old_commit": "89d77f3575e626ee6ad9f820de5b8ee24ca87951",
+      "recorded_at": "2026-12-25T08:42:25Z",
+      "result": "success",
+      "run_id": "51756732646",
+      "source_id": "susfs_gki",
+      "workflow": "51 Patch: Multi-Kernel Dynamic Generation & Verification"
+    }
+  ],
   "schema": "xxksu-susfs-upstream-state/v1",
   "sources": {
     "authoritative": {
