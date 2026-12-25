@@ -1,8 +1,8 @@
-tree 04bf2e068ddbf7e9c5b50057fa9eacfd354e7233
-parent 31aa0111a7ec3e6eaf7f02a9bf6fdb9a88b65c19
-author simonpunk <simonpunk2016@gmail.com> 1797593420 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1797593420 +0800
+tree ea2a0e24b9541a319c797545bb02cda7ce85bbdd
+parent 89d77f3575e626ee6ad9f820de5b8ee24ca87951
+author simonpunk <simonpunk2016@gmail.com> 1798127384 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1798127384 +0800
 
-KernelSU: fix seccomp_filter_release WARN on 6.6 in disable_seccomp
+KernelSU: Sync with upstream
 
-- See https://github.com/luigimak/kernel_patches/commit/fe8d524df8f68305d175f5ce4191203b1e220c31
+- See https://github.com/tiann/KernelSU/commit/a142d89611cdc1accbb633da050fee30673f4a2b
