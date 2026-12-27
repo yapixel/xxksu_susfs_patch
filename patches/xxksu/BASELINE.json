@@ -37,7 +37,7 @@
     "kernel/hook/syscall_table_hook_arm64.c": "sha256:1a7f6b4a827452a93f0a6eb8c0d628a77b3cadaaa5302b504ae7b0353dc75479",
     "kernel/ksu.c": "sha256:c0bf5d9c87f7a3c033850d7016431f78a5597486127e6c36f7695e9281b6327b",
     "kernel/manager/pkg_observer.c": "sha256:24f4b52a7a75c0c011270693cdc70fb4248b61d42defc75864dcab7def31f8b8",
-    "kernel/runtime/ksud_integration.c": "sha256:6d90429909bdc261357a36bf011e282fd696fe0be3ebceba868a0c2192f8c650",
+    "kernel/runtime/ksud_integration.c": "sha256:e5fc944af0e24627a8d3a488b6f113abd2f074d83f3f8af5b20a744b99d75333",
     "kernel/selinux/rules.c": "sha256:9cdd0079c83c616977e0994809b3c3c6a3bd86e4878b43b3d6fa4d04aa26de79",
     "kernel/selinux/selinux.c": "sha256:c22331a2db5ee3bbb53234e51c04e98054281cb1a4d06550bb1413c817b985dc",
     "kernel/selinux/selinux.h": "sha256:d2477e1f5c208554246ade801a039a459fe401a86f7077bca71b225c40ba566d",
@@ -48,17 +48,17 @@
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/xxksu.json",
     "file_count": 14,
-    "identity": "sha256:50aaac5458fa82132de95be446a8a226fbecf0cd71b500c56cee5b2e72d141cf",
+    "identity": "sha256:e5eaa7e87f357236aecda104a94662be0cea4edeca950da18107c5652a1c7555",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",
   "target_id": "xxksu",
   "upstream": {
-    "archive_sha256": "d2167e2f98a2a6b2bfe7c0eef7e24736da3ead52a6f6bb3e18fb063901949dfd",
-    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/dd06ed62c1c93fa1e7b15499b4f41718a6377c33",
+    "archive_sha256": "369cbed62db71fb175a5e4cc020b7561bafb9bf657536ac358dfd0a9bfe5f808",
+    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/8205cb254fec736f5da00ab7bc9b54cde5fa3bd1",
     "ref": "rebase",
     "repository": "https://github.com/RexxSU/KernelSU",
-    "resolved_commit": "dd06ed62c1c93fa1e7b15499b4f41718a6377c33",
-    "tree": "5c40727edb37018bceeab694a992d7a176231841"
+    "resolved_commit": "8205cb254fec736f5da00ab7bc9b54cde5fa3bd1",
+    "tree": "82547aab3333f3e5e567608c8839ee2990c05e41"
   }
 }
