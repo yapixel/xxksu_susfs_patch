@@ -1,6 +1,10 @@
-tree e912826f64a924129cf97c35c621bccfdb30b43d
-parent d283d9a1fb5aeb43d02370e887e53ae7eb829ed6
-author simonpunk <simonpunk2016@gmail.com> 1797150311 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1797150311 +0800
+tree 801d645a4d4286aaf72a412a8a8e962c2b7c061c
+parent cc3738fa13f9e616186a0a2cb25d581dd0e7a449
+author simonpunk <simonpunk2016@gmail.com> 1798478469 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1798478469 +0800
 
-kernel: symbol_hide: update symbol list
+kernel & KernelSU: Sync with upstream
+
+- See https://github.com/tiann/KernelSU/commit/28e7f5edcb1cf5b8384b6b6fcb6f8ab9792591ca
+- See https://github.com/tiann/KernelSU/commit/3a9ade2f2682cadcf6891c8953a4fc88ba3e5ec8
+- See https://github.com/tiann/KernelSU/commit/a3958a6a5f0349feda5ee86e65cc95ad62e55f20
