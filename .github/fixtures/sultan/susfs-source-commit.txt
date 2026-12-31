@@ -1,10 +1,8 @@
-tree 801d645a4d4286aaf72a412a8a8e962c2b7c061c
-parent cc3738fa13f9e616186a0a2cb25d581dd0e7a449
-author simonpunk <simonpunk2016@gmail.com> 1798478469 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1798478469 +0800
+tree 3ae62ffdd97565ecbfdf5a5716a06949e583fad8
+parent f9202e8c63aeebc7e86b87667988ada77a5efeb0
+author simonpunk <simonpunk2016@gmail.com> 1798649069 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1798649069 +0800
 
-kernel & KernelSU: Sync with upstream
+kernel: sus_path: Always make sus paths visible to root allowed apps.
 
-- See https://github.com/tiann/KernelSU/commit/28e7f5edcb1cf5b8384b6b6fcb6f8ab9792591ca
-- See https://github.com/tiann/KernelSU/commit/3a9ade2f2682cadcf6891c8953a4fc88ba3e5ec8
-- See https://github.com/tiann/KernelSU/commit/a3958a6a5f0349feda5ee86e65cc95ad62e55f20
+- By doing this it should benefit for users that have not yet configured the sus_path_uid_filter while having some sus paths added already.

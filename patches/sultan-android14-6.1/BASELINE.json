@@ -6,7 +6,7 @@
   "kernel_version": "6.1",
   "patch_51": {
     "patch_file": "patches/sultan-android14-6.1/51_deinlined_susfs_hooks_sultan-android14-6.1.patch",
-    "patch_sha256": "sha256:54805db2cf59e3cb6c433da7088e00969d05bbb04c7109fd349c13575238191c",
+    "patch_sha256": "sha256:41e4a0e8a90bfa54621f5388d41325c8beae89e441c98a2126ca2d06fcf1103e",
     "strict_apply": "PASS"
   },
   "retained_file_hashes": {
@@ -27,7 +27,7 @@
     "fs/stat.c": "sha256:42518bc30ac17bd3c9d177a76fe5266c3e8ab7822459adf9581b5bfbf20f48dc",
     "fs/statfs.c": "sha256:100e9195fd0654480062620b018a9a2cdfb5106ab61207e1a8205ee85d6028f8",
     "fs/super.c": "sha256:8143cd1dce322e7c968ae0d6178a00a0dc30fe0cb1460a287f5c2e6eba48d516",
-    "fs/susfs.c": "sha256:660cba571005b52645801769e34b464745d1fbb15f32d3d06769f3b573715806",
+    "fs/susfs.c": "sha256:2209efefe28046d056908b11bcda7ee8377ffbafb3cf8ef477c51e205798337f",
     "include/linux/susfs.h": "sha256:763a502a37c3ffa3807ba2cab46af31807b8bd87cccb86d12e552d0532a96573",
     "kernel/kallsyms.c": "sha256:e9126cbecfc154849b404b3d4942925c22575af8f3776b4dc4472c25239c40a5",
     "kernel/reboot.c": "sha256:2ac6cc43f7b33f0153b031e441de7aa126c1c89936c544226fe8706fcb01913a",
@@ -41,7 +41,7 @@
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/sultan-android14-6.1.json",
     "file_count": 26,
-    "identity": "sha256:02a1048d723d623a63de26d7bd41b878d32bb5d077ff35121f4334c11d55a027",
+    "identity": "sha256:95647ad3986d579839b470613b7834e4fd2057e512683b7ad258e8e522c26fed",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",
@@ -49,7 +49,7 @@
     "patch_50": "50_add_susfs_in_gki-android14-6.1.patch",
     "ref": "sultan-shiba-susfs-minimal",
     "repository": "https://gitlab.com/simonpunk/susfs4ksu",
-    "resolved_commit": "1f3fe6b74ee936f84cc2a4d12e51a4f6fceb7df5"
+    "resolved_commit": "27a9a071989a227a7d9450ff435aaee25c7034a6"
   },
   "target_id": "sultan-android14-6.1",
   "upstream": {
