@@ -38,7 +38,7 @@
     "kernel/ksu.c": "sha256:3e35f148651c36752ae1d3990ead463c3194540f563d168fe6bfcc001ad16bb2",
     "kernel/manager/pkg_observer.c": "sha256:24f4b52a7a75c0c011270693cdc70fb4248b61d42defc75864dcab7def31f8b8",
     "kernel/runtime/ksud_integration.c": "sha256:95e4d6aad77ac01c6d241c07179237b4b0811c4f03cd9b289cb05f3476e0f0eb",
-    "kernel/selinux/rules.c": "sha256:855b8e5b1f16c9300ced9b71b5f5e64d5cfe526ce4efacee84ec7bd06668020d",
+    "kernel/selinux/rules.c": "sha256:893c5bda2c67834356c8206fce574e2137864a493619d152c9150bab8e55a096",
     "kernel/selinux/selinux.c": "sha256:c22331a2db5ee3bbb53234e51c04e98054281cb1a4d06550bb1413c817b985dc",
     "kernel/selinux/selinux.h": "sha256:d2477e1f5c208554246ade801a039a459fe401a86f7077bca71b225c40ba566d",
     "kernel/supercall/dispatch.c": "sha256:e77e004bb2d713769444598ef3e8fb1fbf21ecc694ad865e0bd928955200095c",
@@ -48,17 +48,17 @@
   "source_bundle": {
     "artifact_path": ".github/fixtures/v2/v29-baselines/xxksu.json",
     "file_count": 14,
-    "identity": "sha256:51807b127181437c6a59351dbe400769e6bde1abe75b2a9fd732687f757123e6",
+    "identity": "sha256:32597029ee2e2830308dcc02a769812ff2af5b8bb99ca48871cc11ecd694e0b1",
     "schema": "xxksu-susfs-source-bundle/v1"
   },
   "status": "VERIFIED",
   "target_id": "xxksu",
   "upstream": {
-    "archive_sha256": "0318542a2dc80caaa5bbe7450defccfcbe0d93a6a269358d9fbd6d92bfa8480f",
-    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/90a8e2549ecc235827910504133bf813e90f7bf4",
+    "archive_sha256": "26809b7b7aa48677663b486e034c7f5c031ed7f680100398c611a7357346badc",
+    "archive_url": "https://codeload.github.com/RexxSU/KernelSU/tar.gz/cbd509c7192cd5daee82d54f12b1c0e09a964c87",
     "ref": "rebase",
     "repository": "https://github.com/RexxSU/KernelSU",
-    "resolved_commit": "90a8e2549ecc235827910504133bf813e90f7bf4",
-    "tree": "7fec1aaf1aed2438c2d49817efa55523ded17579"
+    "resolved_commit": "cbd509c7192cd5daee82d54f12b1c0e09a964c87",
+    "tree": "602c3bfc08eb8ea527c3ac3172cd5c67c98f4f65"
   }
 }

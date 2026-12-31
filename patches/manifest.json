@@ -14,7 +14,7 @@
         "repository": "https://gitlab.com/simonpunk/susfs4ksu"
       },
       "target_lineage": {
-        "commit": "90a8e2549ecc235827910504133bf813e90f7bf4",
+        "commit": "cbd509c7192cd5daee82d54f12b1c0e09a964c87",
         "ref": "rebase",
         "repository": "https://github.com/RexxSU/KernelSU"
       },
