@@ -62,14 +62,14 @@
       },
       "susfs_gki": {
         "blocked_commits": [],
-        "commit": "645cbae074d0c2d13490af771ec35326e399e816",
+        "commit": "6f9e0f806636b2fcf871426791ef820a49d52192",
         "ref": "gki-android16-6.12",
-        "relevant_content_hash": "sha256:8833f2a392a33410023366f5376f54b581ad287ecc68e76bc9368e6cf6764a22",
+        "relevant_content_hash": "sha256:296e13bbb5ee5ab1fb3460b252b686235aa5fb2239e8aa52a916b97f879fd8a6",
         "repository": "https://gitlab.com/simonpunk/susfs4ksu.git",
         "tracked_files": {
-          "kernel_patches/50_add_susfs_in_gki-android16-6.12.patch": "sha256:8fc3b6c3909f4d2aebbeceb59d2194eda066cf5dd0e9ac35c393c3828002cfc9",
-          "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch": "sha256:8367a4ed2f46c509c3c1cd421e747f6a815dd424338ce3ed226d2b647f9d89fc",
-          "kernel_patches/fs/susfs.c": "sha256:660cba571005b52645801769e34b464745d1fbb15f32d3d06769f3b573715806",
+          "kernel_patches/50_add_susfs_in_gki-android16-6.12.patch": "sha256:cf9305525cdc4fb0adb87bf519046fae291c280a7d1155f0b5a779b63948d27f",
+          "kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch": "sha256:9126c3f884c0c68ead06c36034003e8e97026ab7d6ad59aa9da7121fb0cc024d",
+          "kernel_patches/fs/susfs.c": "sha256:2209efefe28046d056908b11bcda7ee8377ffbafb3cf8ef477c51e205798337f",
           "kernel_patches/include/linux/susfs.h": "sha256:763a502a37c3ffa3807ba2cab46af31807b8bd87cccb86d12e552d0532a96573",
           "kernel_patches/include/linux/susfs_def.h": "sha256:e8a1cee4b41bcdce43998ae337e60fca9888b2f8bea47074fe3b3377220794d8"
         }

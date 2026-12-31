@@ -1,8 +1,8 @@
-tree ea2a0e24b9541a319c797545bb02cda7ce85bbdd
-parent 89d77f3575e626ee6ad9f820de5b8ee24ca87951
-author simonpunk <simonpunk2016@gmail.com> 1798127384 +0800
-committer simonpunk <simonpunk2016@gmail.com> 1798127384 +0800
+tree dc350d1dccda95373a69d3a4d1f4bb870e717980
+parent 05766abf97f42e935e84af519823ee857714cefa
+author simonpunk <simonpunk2016@gmail.com> 1798714239 +0800
+committer simonpunk <simonpunk2016@gmail.com> 1798714239 +0800
 
 KernelSU: Sync with upstream
 
-- See https://github.com/tiann/KernelSU/commit/a142d89611cdc1accbb633da050fee30673f4a2b
+- See https://github.com/tiann/KernelSU/commit/388134249f2d48c55478b9531755d6c87ce60047
